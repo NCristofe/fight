@@ -1,7 +1,8 @@
-# DUELO DE LÂMINAS
+# VALE TUDO
 
-Jogo de luta 2D para navegador com bonecos-palito e espadas. HTML5 Canvas +
-JavaScript moderno, sem frameworks de UI — apenas Vite como servidor de
+Jogo de luta de rua 2D para navegador, no estilo arcade: cinco lutadores, modo
+dupla, cinco mapas urbanos e partidas online. HTML5 Canvas + JavaScript
+moderno, sem frameworks de UI — apenas Vite como servidor de
 desenvolvimento/build.
 
 ## Como rodar
@@ -18,12 +19,66 @@ Requer Node.js 18+.
 ## Modos de jogo
 
 - **Lutar contra a CPU** — melhor de 3 rodadas.
-- **Treinamento** — contra a CPU, tempo e rodadas infinitos.
-- **PVP local** — dois jogadores no mesmo teclado (P1: A/D/W/S + F/G/H, P2: setas + J/K/L).
-- **PVP online** — cada jogador no seu dispositivo (veja "Jogando online" abaixo).
+- **Treinamento** — tempo infinito, sua barra de super sempre cheia e o nome do
+  golpe na tela.
+- **PVP local** — dois jogadores no mesmo teclado.
+- **PVP online** — cada jogador no seu dispositivo.
 
-Nao ha selecao de personagem: todos os lutadores sao iguais (bonecos-palito
-pretos). Voce e o "Jogador" a esquerda, o adversario e a "CPU".
+Em todos eles voce escolhe **1 x 1** ou **DUPLA**, os lutadores e o mapa (ou
+**Aleatorio**). Cada partida abre com a provocacao dos dois lutadores (qualquer
+golpe, Enter ou toque pula).
+
+## Comandos
+
+| Acao | J1 | J2 |
+|---|---|---|
+| Mover / pular / agachar | A D W S | setas |
+| Soco / soco forte | U / I | Num4 / Num5 |
+| Chute / chute forte | J / K | Num1 / Num2 |
+| Especial | O | Num6 |
+| Parceiro (dupla) | L | Num3 |
+| Trocar (dupla) | P | Num+ |
+
+Teclas remapeaveis em **Configuracoes** (notebooks sem teclado numerico precisam
+remapear o J2). `Esc` pausa; o menu de pausa tem a lista de golpes. No toque, os
+botoes aparecem sozinhos.
+
+- **Defender:** segure para tras. Golpes baixos: tras + baixo. Golpes aereos e
+  "por cima" furam a defesa agachada.
+- **Especiais:** Especial, → + Especial, ↓ + Especial.
+- **Super:** barra cheia, Especial + soco forte (ou chute forte).
+- **Agarrao:** soco + chute.
+- **Correr:** dois toques para o lado.
+- **Combos:** acertou, aperte o proximo: soco → soco forte → especial → super.
+
+Quem prefere o comando classico tambem pode usar as sequencias, iguais para
+todos: ↓↘→ + soco, →↓↘ + soco, ↓↙← + chute, e ↓↘→↓↘→ + soco para o super.
+
+## Lutadores
+
+| Lutador | Estilo | Especial | → + Especial | ↓ + Especial | Super | Diferencial |
+|---|---|---|---|---|---|---|
+| **Raio** | striker | Esfera de Choque | Joelho Relampago | Gancho Trovao | Tempestade | projetil, pulo duplo |
+| **Touro** | vale tudo | Pilao (agarrao) | Investida do Touro | Terremoto | Fim da Linha | armadura, furia |
+| **Jade** | capoeira | Meia Lua de Compasso | Au Batido | Rabo de Arraia | Roda de Fogo | passa por baixo de golpes |
+| **Beto** | boxe | Direto Foguete | Metralhadora | Contragolpe | Nocaute | devolve ataques |
+| **Onça** | fera | Rugido | Bote | Garras ao Alto | Frenesi | recupera vida ao bater |
+
+## Dupla
+
+Um lutador luta e o outro espera. A **vida (em %) e a barra de super sao da
+dupla**, entao trocar muda o estilo de luta sem mudar quem esta ganhando.
+
+- **Parceiro:** o outro entra, ataca e sai (recarrega em 6 s).
+- **Trocar:** troca quem luta, sem pausar (recarrega em 3 s; so quando voce esta
+  livre, nao serve para escapar de um combo).
+- **Ataque em dupla:** Parceiro + Especial, os dois atacam juntos por 60% da
+  barra (marcada na barra).
+
+## Mapas
+
+Avenida Neon, Beco do Grafite, Laje no Fim de Tarde, Estacao de Metro e Quadra
+da Quebrada, todos desenhados por codigo em `game/arenas.js`.
 
 ## Jogando online (dois dispositivos)
 
@@ -35,97 +90,38 @@ O servidor de salas ja vem junto: `npm run dev` sobe o jogo **e** o servidor
 2. Os dois dispositivos precisam abrir **o mesmo endereco**. Para jogar de dois
    aparelhos diferentes, use o endereco `Network` (nao o `localhost`), com os
    dois no mesmo wifi. Se o firewall do Windows perguntar, permita o acesso.
-3. Um escolhe **PVP ONLINE → CRIAR SALA** e passa o codigo de 4 letras; o outro
-   escolhe **ENTRAR EM UMA SALA** e digita o codigo.
-4. Os dois veem a tela de golpes e clicam em LUTAR para comecar.
+3. Um escolhe **PVP ONLINE**, o modo (1x1 ou dupla) e **CRIAR SALA**; o outro
+   escolhe **ENTRAR EM UMA SALA** e digita o codigo de 4 letras.
+4. Cada um escolhe seus lutadores e quem criou a sala escolhe o mapa.
 
-Como funciona: quem cria a sala roda a luta inteira (ele e o Jogador da esquerda)
-e envia o estado a cada passo; quem entra so envia seus comandos e desenha o que
-recebe. Por isso quem entra sente um pequeno atraso (uma ida e volta de rede),
-imperceptivel no mesmo wifi. Online o jogo nao pausa ao perder o foco da janela,
-senao congelaria a partida do oponente.
+Quem cria a sala roda a luta inteira (fica a esquerda) e envia o estado a cada
+passo; quem entra so envia comandos e desenha o que recebe, por isso sente um
+pequeno atraso (uma ida e volta de rede). Online o jogo nao pausa.
 
-Para jogar pela internet (fora da sua rede): `npm run build && npm start`
-(serve o jogo e o servidor de salas na porta 3000, ou `PORT=...`) em um
-servidor publico, ou exponha a porta com um tunel (cloudflared, ngrok). O
-endereco funciona igual para os dois jogadores.
-
-## Golpes e espada
-
-| Golpe | Comando |
-|---|---|
-| Corte Rapido (avanca um passo) | corte |
-| Golpe Descendente (lento, muito critico) | agachar + corte |
-| Estocada (longo alcance, investida) | estocada |
-| Rasteira | agachar + estocada |
-| Golpe Aereo (corte em mergulho) | corte durante o pulo |
-| Defesa (lamina na vertical) | defesa |
-
-**Golpe critico:** cada golpe tem uma chance de critico (o Golpe Forte e o mais
-arriscado). Um critico causa 40% a mais de dano e **derruba a espada** de quem
-foi atingido. Sem espada o lutador nao ataca e defende pior (reduz 60% do dano
-em vez de 88%). A espada cai no chao, longe do atacante, e so o dono pode pega-la
-de volta caminhando ate ela (pulos atravessam o adversario). A CPU tambem
-perde e recupera a espada. As espadas voltam todas no inicio de cada rodada.
-
-A chance de critico de cada golpe fica em `SWORD_MOVES`
-([characterData.js](src/characters/characterData.js)).
-
-## Controles
-
-**Teclado:** A/D movem, W pula, S agacha, F corte, G estocada, H defesa.
-Remapeavel em **Configuracoes**. `Esc` pausa a luta (tambem pausa ao perder o
-foco da janela).
-
-**Toque:** os controles virtuais aparecem automaticamente em telas sensiveis
-ao toque (ou force em Configuracoes → Controles). Esquerda move/pula/agacha,
-direita ataca/defende. Segure AGACHAR e toque CORTE/ESTOC. para os golpes
-agachados.
-
-Uma tela de golpes aparece antes de cada luta.
+Para jogar pela internet: `npm run build && npm start` (porta 3000, ou
+`PORT=...`) em um servidor publico, ou exponha a porta com um tunel.
 
 ## Estrutura do projeto
 
 ```
 src/
   main.js                  ponto de entrada
-  game/                    loop, renderizacao, colisao, combate, rodadas, IA, cenarios
-  characters/              dados dos golpes, animacoes (poses) e logica do lutador
-  controls/                teclado, toque e o InputManager que unifica os dois
-  ui/                      menu, tela de golpes, HUD de luta, config, creditos
+  game/                    loop, camera, combate, dupla, cutscene, IA, rede, mapas
+  characters/              lutador (Character.js), desenho, poses
+  characters/fighters/     um arquivo por personagem (+ golpes basicos em common.js)
+  controls/                teclado, toque, sequencias (motions.js)
+  ui/                      menu, selecao, mapa, golpes, HUD, config, creditos
   audio/                   efeitos e musica sintetizados via Web Audio API
   styles/                  CSS por tela
   utils/                   constantes e wrapper de localStorage
 ```
 
-## Como ajustar golpes e animacoes
+## Como criar ou ajustar um lutador
 
-- **Numeros dos golpes** (dano, tempos, alcance, chance de critico): `SWORD_MOVES`
-  em `characterData.js`. Os dois lutadores compartilham o mesmo objeto.
-- **Animacoes:** `characterAnimations.js` define poses-chave por estado
-  (idle, andar, pular/cair, agachar, os 5 golpes, defesa, dano, vitoria, queda).
-  A convencao de angulos esta no topo do arquivo. A duracao de cada quadro e o
-  tempo ate o proximo, e o total de cada golpe deve bater com
-  startup+active+recovery em `SWORD_MOVES` para a lamina chegar ao contato dentro
-  da janela de acerto. Os pes sao aterrados automaticamente, entao agachar so
-  precisa dos angulos das pernas.
-- **Efeitos:** rastro da lamina (segue a ponta da espada), tremor de tela,
-  faiscas, aneis de impacto, poeira nas investidas e hit-stop, tudo em
-  `Renderer.js`/`Game.js`.
-- **Cenarios:** `arenas.js` (dojo, patio do castelo, bambuzal), desenhados por codigo.
-- **Desenho:** `CharacterSprite.js` desenha o boneco-palito e a espada
-  (presa a mao da frente, inclinada para cima na guarda).
-
-Para trocar os bonecos por sprite sheets de verdade, basta substituir a chamada a
-`drawCharacter` em `Renderer.drawFighter()`; combate, IA e HUD nao dependem de
-como o lutador e desenhado.
-
-## Estado atual
-
-Implementado: combate com espada, critico/desarme, IA com 3 dificuldades (a CPU
-tambem corre para recuperar a espada), 3 arenas, efeitos de impacto com
-hit-stop, audio sintetizado, controles de teclado remapeaveis e de toque,
-pausa, recordes em `localStorage`.
-
-Pendente: modo PVP local, animacao de vitoria elaborada (hoje e uma pose
-simples), golpes especiais (removidos de proposito por enquanto) e arte final.
+`characters/fighters/common.js` define os golpes basicos que todos tem. Cada
+lutador ajusta velocidade, forca e alcance (`tune`) e define aparencia, golpes
+especiais, golpe de parceiro (`assist`), ataque em dupla (`moves.duo`) e a
+provocacao (`intro`). Tempos em **frames** (60 por segundo); a animacao vem das
+poses `windup` → `strike`. Para adicionar um personagem, crie o arquivo e inclua
+em `characters/roster.js`; um visual novo precisa de um ramo em
+`CharacterSprite.js`.

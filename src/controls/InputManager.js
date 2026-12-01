@@ -1,5 +1,6 @@
 import { KeyboardController } from './KeyboardController.js';
 import { TouchController } from './TouchController.js';
+import { HELD_KEYS, BUTTONS } from '../utils/constants.js';
 
 function mergeOr(a, b) {
   const out = {};
@@ -17,44 +18,31 @@ export class InputManager {
 
   refreshGameCodes() {
     const km = this.settings.keymap;
-    const codes = [...Object.values(km.p1), ...Object.values(km.p2)];
-    this.keyboard.setGameCodes(codes);
+    this.keyboard.setGameCodes([...Object.values(km.p1), ...Object.values(km.p2)]);
   }
 
-  enableTouch(playerIndices, mode, root) {
+  enableTouch(playerIndices, mode, root, team) {
     this.disableTouch();
     for (const idx of playerIndices) {
-      const controller = new TouchController(idx, mode);
+      const controller = new TouchController(idx, mode, team);
       controller.mount(root);
       this.touch[idx] = controller;
     }
   }
 
   disableTouch() {
-    for (const idx of Object.keys(this.touch)) {
-      this.touch[idx].destroy();
-    }
+    for (const idx of Object.keys(this.touch)) this.touch[idx].destroy();
     this.touch = {};
   }
 
   pollPlayer(playerIndex) {
     const km = playerIndex === 0 ? this.settings.keymap.p1 : this.settings.keymap.p2;
     const kb = this.keyboard;
-    const kbState = {
-      left: kb.isHeld(km.left),
-      right: kb.isHeld(km.right),
-      up: kb.isHeld(km.up),
-      down: kb.isHeld(km.down),
-      punch: kb.isHeld(km.punch),
-      kick: kb.isHeld(km.kick),
-      block: kb.isHeld(km.block),
-      upPressed: kb.wasPressed(km.up),
-      punchPressed: kb.wasPressed(km.punch),
-      kickPressed: kb.wasPressed(km.kick)
-    };
-    const touchCtrl = this.touch[playerIndex];
-    if (!touchCtrl) return kbState;
-    return mergeOr(kbState, touchCtrl.getState());
+    const state = {};
+    for (const key of HELD_KEYS) state[key] = kb.isHeld(km[key]);
+    for (const key of ['up', ...BUTTONS]) state[`${key}Pressed`] = kb.wasPressed(km[key]);
+    const touch = this.touch[playerIndex];
+    return touch ? mergeOr(state, touch.getState()) : state;
   }
 
   endStep() {

@@ -1,25 +1,22 @@
-// Renders on-screen touch controls for one player and exposes the same
-// held/justPressed shape as KeyboardController (keyed by action name
-// instead of key code), so InputManager can merge both uniformly.
-const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'kick', 'block'];
+// On-screen controls for one player, exposing the same held/pressed shape as
+// the keyboard so InputManager can merge both.
+import { HELD_KEYS, BUTTONS } from '../utils/constants.js';
 
 export class TouchController {
-  constructor(playerIndex, mode = 'single') {
+  constructor(playerIndex, mode = 'single', team = false) {
     this.playerIndex = playerIndex;
-    this.mode = mode;
+    this.team = team;
     this.held = new Set();
     this.justPressed = new Set();
     this.container = document.createElement('div');
     this.container.className = `touch-controls touch-controls--${mode} touch-controls--p${playerIndex + 1}`;
-    this.buttons = [];
     this.build();
   }
 
-  addButton(action, label, groupEl, extraClass = '') {
+  addButton(action, label, groupEl) {
     const btn = document.createElement('button');
-    btn.className = `touch-btn touch-btn--${action} ${extraClass}`;
+    btn.className = `touch-btn touch-btn--${action}`;
     btn.textContent = label;
-    btn.dataset.action = action;
 
     const press = (e) => {
       e.preventDefault();
@@ -42,28 +39,31 @@ export class TouchController {
     btn.addEventListener('pointerup', release, { passive: false });
     btn.addEventListener('pointercancel', release, { passive: false });
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
-
     groupEl.appendChild(btn);
-    this.buttons.push(btn);
-    return btn;
   }
 
   build() {
-    const moveGroup = document.createElement('div');
-    moveGroup.className = 'touch-group touch-group--move';
-    this.addButton('left', '◀', moveGroup);
-    this.addButton('right', '▶', moveGroup);
-    this.addButton('up', 'PULAR', moveGroup, 'touch-btn--wide');
-    this.addButton('down', 'AGACHAR', moveGroup, 'touch-btn--wide');
+    const move = document.createElement('div');
+    move.className = 'touch-group touch-group--move';
+    this.addButton('up', '▲', move);
+    this.addButton('left', '◀', move);
+    this.addButton('down', '▼', move);
+    this.addButton('right', '▶', move);
 
-    const actionGroup = document.createElement('div');
-    actionGroup.className = 'touch-group touch-group--action';
-    this.addButton('block', 'DEF', actionGroup);
-    this.addButton('punch', 'CORTE', actionGroup);
-    this.addButton('kick', 'ESTOC.', actionGroup);
+    const actions = document.createElement('div');
+    actions.className = 'touch-group touch-group--action';
+    this.addButton('lp', 'SOCO', actions);
+    this.addButton('hp', 'SOCO+', actions);
+    this.addButton('special', 'ESPEC.', actions);
+    this.addButton('lk', 'CHUTE', actions);
+    this.addButton('hk', 'CHUTE+', actions);
+    if (this.team) {
+      this.addButton('assist', 'AJUDA', actions);
+      this.addButton('tag', 'TROCA', actions);
+    }
 
-    this.container.appendChild(moveGroup);
-    this.container.appendChild(actionGroup);
+    this.container.appendChild(move);
+    this.container.appendChild(actions);
   }
 
   mount(root) {
@@ -71,18 +71,10 @@ export class TouchController {
   }
 
   getState() {
-    return {
-      left: this.held.has('left'),
-      right: this.held.has('right'),
-      up: this.held.has('up'),
-      down: this.held.has('down'),
-      punch: this.held.has('punch'),
-      kick: this.held.has('kick'),
-      block: this.held.has('block'),
-      upPressed: this.justPressed.has('up'),
-      punchPressed: this.justPressed.has('punch'),
-      kickPressed: this.justPressed.has('kick')
-    };
+    const state = {};
+    for (const key of HELD_KEYS) state[key] = this.held.has(key);
+    for (const key of ['up', ...BUTTONS]) state[`${key}Pressed`] = this.justPressed.has(key);
+    return state;
   }
 
   clearJustPressed() {
@@ -93,5 +85,3 @@ export class TouchController {
     this.container.remove();
   }
 }
-
-export { ACTIONS };

@@ -7,20 +7,23 @@ export const GROUND_Y = 448;
 export const STAGE_LEFT = 60;
 export const STAGE_RIGHT = LOGICAL_WIDTH - 60;
 
-export const GRAVITY = 2100; // px/s^2
-export const JUMP_VELOCITY = -760; // px/s
-export const WALK_SPEED = 210; // px/s
-export const PUSH_DISTANCE = 56; // minimum horizontal gap kept between fighters
-
 export const FIXED_DT = 1 / 60;
 
 export const ROUND_TIME_SECONDS = 60;
 export const ROUNDS_TO_WIN = 2; // best of 3
 
-export const MAX_HEALTH = 100;
-export const MAX_ENERGY = 100;
+export const MAX_METER = 100; // super bar
+export const DUO_COST = 60; // part of the bar a partner attack spends
+
+// Buttons that matter when pressed. Directions are only ever held.
+export const BUTTONS = ['lp', 'hp', 'lk', 'hk', 'special', 'assist', 'tag'];
+export const HELD_KEYS = ['left', 'right', 'up', 'down', ...BUTTONS];
+export const PRESS_KEYS = ['upPressed', ...BUTTONS.map((b) => `${b}Pressed`)];
+export const INPUT_KEYS = [...HELD_KEYS, ...PRESS_KEYS];
+export const NO_INPUT = Object.freeze(Object.fromEntries(INPUT_KEYS.map((k) => [k, false])));
 
 export const STORAGE_KEYS = {
-  SETTINGS: 'brfighter.settings.v1',
+  SETTINGS: 'brfighter.settings.v2',
+  OLD_SETTINGS: 'brfighter.settings.v1',
   RECORDS: 'brfighter.records.v1'
 };

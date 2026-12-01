@@ -1,13 +1,14 @@
+/* Arcade fighting-game look: dark navy, hot yellow and red, slanted shapes. */
 :root {
-  --color-bg: #0e0907;
-  --color-ink: #17100c;
-  --color-paper: #f3e6c8;
-  --color-p1: #e8c35c;
-  --color-p2: #d4412f;
-  --color-accent: #e8c35c;
-  --color-text: #f3e6c8;
-  --font-display: 'Cinzel', 'Trajan Pro', Georgia, serif;
-  --font-logo: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  --color-bg: #0b0a12;
+  --color-panel: rgba(16, 14, 28, 0.93);
+  --color-line: #3a3558;
+  --color-paper: #f6f4ff;
+  --color-yellow: #ffcc12;
+  --color-red: #ef233c;
+  --color-blue: #23b5ff;
+  --font-ui: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+  --font-title: 'Bangers', Impact, 'Arial Black', sans-serif;
 }
 
 * {
@@ -20,18 +21,19 @@ html, body {
   width: 100%;
   height: 100%;
   background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-display);
+  color: var(--color-paper);
+  font-family: var(--font-ui);
   font-weight: 700;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
 }
 
-button {
-  font-family: var(--font-display);
-  cursor: pointer;
+button, select, input {
+  font-family: var(--font-ui);
+  font-weight: 700;
 }
+button { cursor: pointer; }
 
 #app {
   position: relative;
@@ -45,7 +47,6 @@ button {
 
 #game-canvas {
   display: block;
-  image-rendering: auto;
   background: #000;
 }
 
@@ -65,23 +66,25 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   overflow: auto;
-  background: transparent;
+  touch-action: pan-y;
 }
+
+.hidden { display: none !important; }
 
 #orientation-warning {
   display: none;
   position: absolute;
   inset: 0;
   z-index: 999;
-  background: #0b0b14;
-  color: var(--color-accent);
+  background: var(--color-bg);
+  color: var(--color-yellow);
   align-items: center;
   justify-content: center;
   text-align: center;
   padding: 24px;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 @media (pointer: coarse) and (orientation: portrait) {
@@ -102,12 +105,9 @@ button {
   transform: translateX(-50%);
   z-index: 1000;
   padding: 12px 22px;
-  background: rgba(23, 14, 10, 0.95);
-  color: var(--color-paper);
-  border: 1px solid var(--color-p1);
-  border-left: 5px solid var(--color-p2);
-  font-size: 13px;
-  letter-spacing: 1px;
+  background: var(--color-panel);
+  border: 2px solid var(--color-yellow);
+  font-size: 17px;
   transition: opacity 0.5s ease;
 }
 .toast.is-leaving { opacity: 0; }

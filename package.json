@@ -2,7 +2,7 @@
   "name": "br-fighter",
   "version": "0.1.0",
   "private": true,
-  "description": "BR Fighter - Duelo de Poder: jogo de luta 2D retro, satira ficticia da politica brasileira.",
+  "description": "Vale Tudo: jogo de luta 2D no estilo arcade (PWA instalavel).",
   "type": "module",
   "scripts": {
     "dev": "vite",

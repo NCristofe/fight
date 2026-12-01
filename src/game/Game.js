@@ -1,18 +1,23 @@
 import { Storage } from '../utils/Storage.js';
-import { GROUND_Y, STAGE_LEFT, STAGE_RIGHT } from '../utils/constants.js';
+import { GROUND_Y, MAX_METER, FIXED_DT, LOGICAL_WIDTH, HELD_KEYS, PRESS_KEYS, INPUT_KEYS, NO_INPUT } from '../utils/constants.js';
 import { Renderer } from './Renderer.js';
 import { GameLoop } from './GameLoop.js';
 import { CombatSystem } from './CombatSystem.js';
+import { TeamSystem } from './TeamSystem.js';
+import { IntroSequence } from './IntroSequence.js';
 import { RoundManager } from './RoundManager.js';
 import { AIController } from './AIController.js';
+import { packSnapshot, applySnapshot } from './netSync.js';
 import { ARENAS } from './arenas.js';
 import { Character } from '../characters/Character.js';
-import { createFighter } from '../characters/characterData.js';
+import { getFighter, ROSTER } from '../characters/roster.js';
 import { InputManager } from '../controls/InputManager.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { NetClient } from '../net/NetClient.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { OnlineLobby } from '../ui/OnlineLobby.js';
+import { CharacterSelect } from '../ui/CharacterSelect.js';
+import { StageSelect } from '../ui/StageSelect.js';
 import { MoveListScreen } from '../ui/MoveListScreen.js';
 import { FightHUD } from '../ui/FightHUD.js';
 import { SettingsMenu } from '../ui/SettingsMenu.js';
@@ -20,7 +25,8 @@ import { CreditsScreen } from '../ui/CreditsScreen.js';
 
 const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
-const INPUT_KEYS = ['left', 'right', 'up', 'down', 'block', 'punch', 'kick', 'upPressed', 'punchPressed', 'kickPressed'];
+const SUPER_FREEZE_FRAMES = 36;
+const SKIP_PRESSES = ['lpPressed', 'hpPressed', 'lkPressed', 'hkPressed', 'specialPressed'];
 
 /*
  * Online play (2 devices) is host-authoritative:
@@ -45,11 +51,13 @@ export class Game {
 
     this.net = null;
     this.online = null;
+    this.installEvent = null;
+    this.wireInstall();
 
     this.sceneName = null;
     this.scene = null;
     this.bgTime = 0;
-    this.bgArena = ARENAS[1];
+    this.bgArena = ARENAS[0];
     this.fight = null;
 
     this.loop = new GameLoop(this.update.bind(this), this.render.bind(this));
@@ -67,6 +75,41 @@ export class Game {
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+  }
+
+  // PWA install: Chrome/Edge/Android fire beforeinstallprompt; iOS Safari never does,
+  // so there we only show a hint about "Add to Home Screen".
+  wireInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.installEvent = e;
+      if (this.sceneName === 'menu') this.scene.setInstallAvailable(true);
+    });
+    window.addEventListener('appinstalled', () => {
+      this.installEvent = null;
+      if (this.sceneName === 'menu') this.scene.setInstallAvailable(false);
+    });
+  }
+
+  isInstalled() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      navigator.standalone === true
+    );
+  }
+
+  isIos() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  async promptInstall() {
+    if (!this.installEvent) return;
+    const ev = this.installEvent;
+    this.installEvent = null;
+    if (this.sceneName === 'menu') this.scene.setInstallAvailable(false);
+    ev.prompt();
+    await ev.userChoice.catch(() => {});
   }
 
   wireVisibility() {
@@ -92,6 +135,7 @@ export class Game {
     }
     this.uiRoot.innerHTML = '';
     this.input.disableTouch();
+    this.renderer.particles.clear();
     this.fight = null;
     this.loop.setPaused(false);
   }
@@ -113,65 +157,85 @@ export class Game {
 
   // ----- Menu / navigation -----
 
-  goToMainMenu() {
-    this.leaveOnline();
+  setScene(name, create) {
     this.clearScene();
-    this.sceneName = 'menu';
-    this.audio.startMusic('menu');
-    this.scene = new MainMenu(this.uiRoot, this.audio, {
-      onPlay: () => this.goToMoveList({ isTraining: false, pvp: false }),
-      onTraining: () => this.goToMoveList({ isTraining: true, pvp: false }),
-      onPvp: () => this.goToMoveList({ isTraining: false, pvp: true }),
-      onOnline: () => this.goToOnlineLobby(),
-      onSettings: () => this.goToSettings(),
-      onCredits: () => this.goToCredits()
-    });
+    this.sceneName = name;
+    this.scene = create();
+    return this.scene;
   }
 
-  goToMoveList({ isTraining, pvp }) {
-    this.clearScene();
-    this.sceneName = 'movelist';
-    this.scene = new MoveListScreen(this.uiRoot, this.audio, this.settings, {
-      pvp,
-      onStart: () => this.startFight({ isTraining, pvp }),
+  goToMainMenu() {
+    this.leaveOnline();
+    this.audio.startMusic('menu');
+    this.setScene('menu', () => new MainMenu(this.uiRoot, this.audio, {
+      onPlay: () => this.goToSelect({ isTraining: false, pvp: false }),
+      onTraining: () => this.goToSelect({ isTraining: true, pvp: false }),
+      onPvp: () => this.goToSelect({ isTraining: false, pvp: true }),
+      onOnline: () => this.goToOnlineLobby(),
+      onSettings: () => this.goToSettings(),
+      onCredits: () => this.goToCredits(),
+      onMoves: () => this.goToMoves(),
+      onInstall: () => this.promptInstall(),
+      canInstall: Boolean(this.installEvent) && !this.isInstalled(),
+      showIosHint: this.isIos() && !this.isInstalled()
+    }));
+  }
+
+  goToSelect(mode) {
+    const { isTraining, pvp } = mode;
+    this.setScene('select', () => new CharacterSelect(this.uiRoot, this.audio, this.settings, {
+      sides: pvp
+        ? [{ label: 'JOGADOR 1', keys: 'p1' }, { label: 'JOGADOR 2', keys: 'p2' }]
+        : [{ label: 'SEU LUTADOR', keys: 'p1' }, { label: isTraining ? 'PARCEIRO DE TREINO' : 'ADVERSARIO', keys: 'p1' }],
+      team: this.lastTeamChoice,
+      allowTeam: true,
+      onDone: ({ teams, team }) => {
+        this.lastTeamChoice = team;
+        this.goToStageSelect({ isTraining, pvp, teams, team });
+      },
       onBack: () => this.goToMainMenu()
-    });
+    }));
+  }
+
+  goToStageSelect(config) {
+    this.setScene('stage', () => new StageSelect(this.uiRoot, this.audio, {
+      onDone: (arenaIndex) => this.startFight({ ...config, arenaIndex }),
+      onBack: () => this.goToSelect(config)
+    }));
+  }
+
+  goToMoves() {
+    this.setScene('moves', () => new MoveListScreen(this.uiRoot, this.audio, this.settings, {
+      onBack: () => this.goToMainMenu()
+    }));
   }
 
   goToSettings() {
-    this.clearScene();
-    this.sceneName = 'settings';
-    this.scene = new SettingsMenu(this.uiRoot, this.audio, this.settings, {
+    this.setScene('settings', () => new SettingsMenu(this.uiRoot, this.audio, this.settings, {
       onBack: () => this.goToMainMenu(),
       onKeymapChange: () => this.input.refreshGameCodes(),
       onControlModeChange: () => {}
-    });
+    }));
   }
 
   goToCredits() {
-    this.clearScene();
-    this.sceneName = 'credits';
-    this.scene = new CreditsScreen(this.uiRoot, this.audio, {
-      onBack: () => this.goToMainMenu()
-    });
+    this.setScene('credits', () => new CreditsScreen(this.uiRoot, this.audio, { onBack: () => this.goToMainMenu() }));
   }
 
   // ----- Online lobby / connection -----
 
   goToOnlineLobby() {
     this.leaveOnline();
-    this.clearScene();
-    this.sceneName = 'lobby';
-    const lobby = new OnlineLobby(this.uiRoot, this.audio, {
-      onCreate: () => this.openRoom({ t: 'create' }),
+    this.setScene('lobby', () => new OnlineLobby(this.uiRoot, this.audio, {
+      onCreate: (team) => this.openRoom({ t: 'create' }, team),
       onJoin: (code) => this.openRoom({ t: 'join', code }),
       onBack: () => this.goToMainMenu()
-    });
-    this.scene = lobby;
+    }));
   }
 
-  async openRoom(firstMessage) {
+  async openRoom(firstMessage, team = false) {
     const lobby = this.scene;
+    this.roomTeam = team;
     try {
       const net = new NetClient();
       net.onmessage = (m) => this.handleNetMessage(m);
@@ -199,9 +263,10 @@ export class Game {
   }
 
   handleNetMessage(m) {
+    const role = this.online?.role;
     switch (m.t) {
       case 'created':
-        this.online = { role: 'host', hostReady: false, guestReady: false };
+        this.online = { role: 'host', team: this.roomTeam };
         if (this.sceneName === 'lobby') this.scene.showCode(m.code);
         break;
       case 'error':
@@ -209,26 +274,35 @@ export class Game {
         break;
       case 'joined':
         this.online = { role: 'guest' };
-        this.goToOnlineMoveList();
+        if (this.sceneName === 'lobby') this.scene.setStatus('Conectado! Aguardando o anfitriao...');
         break;
       case 'peer-joined':
-        if (this.online && this.online.role === 'host') this.goToOnlineMoveList();
+        if (role === 'host') {
+          this.net.send({ t: 'setup', team: this.online.team });
+          this.goToOnlineSelect();
+        }
+        break;
+      case 'setup':
+        if (role === 'guest') {
+          this.online.team = Boolean(m.team);
+          this.goToOnlineSelect();
+        }
         break;
       case 'peer-left':
         this.handlePeerGone('O oponente saiu da partida.');
         break;
       case 'ready':
-        if (this.online && this.online.role === 'host') {
-          this.online.guestReady = true;
+        if (role === 'host') {
+          this.online.guestTeam = this.cleanTeam(m.c);
           this.maybeStartOnline();
         }
         break;
       case 'go':
       case 'rematch':
-        if (this.online && this.online.role === 'guest') this.startFight({ online: 'guest' });
+        if (role === 'guest') this.startFight({ online: 'guest', teams: m.teams, team: m.team, arenaIndex: m.arena });
         break;
       case 'rematch-req':
-        if (this.online && this.online.role === 'host') this.restartOnlineAsHost();
+        if (role === 'host') this.startOnlineAsHost('rematch');
         break;
       case 'in':
         this.onRemoteInput(m.i);
@@ -241,58 +315,90 @@ export class Game {
     }
   }
 
-  goToOnlineMoveList() {
-    this.clearScene();
-    this.sceneName = 'movelist';
-    this.scene = new MoveListScreen(this.uiRoot, this.audio, this.settings, {
-      online: true,
-      pvp: false,
-      onStart: () => this.onlineReady(),
-      onBack: () => this.goToMainMenu()
-    });
+  // never trust ids coming over the network
+  cleanTeam(ids) {
+    const list = Array.isArray(ids) ? ids : [];
+    return (this.online.team ? [0, 1] : [0]).map((i) => getFighter(list[i]).id);
   }
 
-  onlineReady() {
-    if (!this.online) return;
-    if (this.online.role === 'host') {
-      this.online.hostReady = true;
-      this.maybeStartOnline();
-    } else {
-      this.net.send({ t: 'ready' });
-    }
+  goToOnlineSelect() {
+    const { role, team } = this.online;
+    const select = this.setScene('select', () => new CharacterSelect(this.uiRoot, this.audio, this.settings, {
+      sides: [{ label: 'SEU LUTADOR', keys: 'p1' }],
+      team,
+      allowTeam: false,
+      onDone: ({ teams }) => {
+        if (role === 'guest') {
+          select.setWaiting();
+          this.net.send({ t: 'ready', c: teams[0] });
+        } else {
+          this.online.hostTeam = teams[0];
+          this.goToOnlineStageSelect();
+        }
+      },
+      onBack: () => this.goToMainMenu()
+    }));
+  }
+
+  goToOnlineStageSelect() {
+    const stage = this.setScene('stage', () => new StageSelect(this.uiRoot, this.audio, {
+      onDone: (arenaIndex) => {
+        stage.setWaiting();
+        this.online.arenaChoice = arenaIndex;
+        this.maybeStartOnline();
+      },
+      onBack: () => this.goToMainMenu()
+    }));
   }
 
   maybeStartOnline() {
-    if (!this.online.hostReady || !this.online.guestReady) return;
-    this.net.send({ t: 'go' });
-    this.startFight({ online: 'host' });
+    const o = this.online;
+    if (o.hostTeam && o.guestTeam && o.arenaChoice !== undefined) this.startOnlineAsHost('go');
   }
 
-  restartOnlineAsHost() {
-    this.net.send({ t: 'rematch' });
-    this.startFight({ online: 'host' });
+  startOnlineAsHost(type) {
+    const { hostTeam, guestTeam, team, arenaChoice } = this.online;
+    const teams = [hostTeam, guestTeam];
+    const arena = this.pickArena(arenaChoice);
+    this.net.send({ t: type, teams, team, arena });
+    this.startFight({ online: 'host', teams, team, arenaIndex: arena });
   }
 
   // ----- Fight -----
 
-  startFight({ isTraining = false, pvp = false, online = null }) {
+  /** -1 (or nothing) means a random stage. */
+  pickArena(index) {
+    return ARENAS[index] ? index : Math.floor(Math.random() * ARENAS.length);
+  }
+
+  startFight(config) {
+    const { isTraining = false, pvp = false, online = null, team = false, arenaIndex = -1 } = config;
+    const teams = config.teams || [[ROSTER[0].id], [ROSTER[1].id]];
     this.clearScene();
     this.sceneName = 'fight';
-    const arena = ARENAS[Math.floor(Math.random() * ARENAS.length)];
+    const arena = ARENAS[this.pickArena(arenaIndex)];
 
-    let name1 = pvp ? 'Jogador 1' : 'Jogador';
-    let name2 = pvp ? 'Jogador 2' : 'CPU';
-    if (online === 'host') [name1, name2] = ['Voce', 'Oponente'];
-    if (online === 'guest') [name1, name2] = ['Oponente', 'Voce'];
+    let tags = pvp ? ['J1', 'J2'] : ['VOCE', 'CPU'];
+    if (online === 'host') tags = ['VOCE', 'OPONENTE'];
+    if (online === 'guest') tags = ['OPONENTE', 'VOCE'];
 
-    const p1 = new Character(createFighter(name1), { playerIndex: 0, x: 280, facing: 1 });
-    const p2 = new Character(createFighter(name2), { playerIndex: 1, x: 680, facing: -1, isAI: !pvp && !online, difficulty: this.settings.difficulty });
-    p1.startX = 280;
-    p1.startFacing = 1;
-    p2.startX = 680;
-    p2.startFacing = -1;
+    const [p1, p2] = [0, 1].map((i) => {
+      const data = getFighter(teams[i][0]);
+      return new Character(data, {
+        playerIndex: i,
+        x: i === 0 ? 310 : 650,
+        facing: i === 0 ? 1 : -1,
+        tag: tags[i],
+        label: `${data.name} · ${tags[i]}`,
+        // mirror matches use the alternate colors so both can be told apart
+        palette: i === 1 && teams[0][0] === teams[1][0] ? 1 : 0
+      });
+    });
 
     this.combat.reset();
+    this.renderer.trails.clear();
+    const teamSystem = team ? new TeamSystem(teams.map((t) => [t[0], t[1] || t[0]]), this.combat) : null;
+    teamSystem?.attach([p1, p2]);
     const round = new RoundManager(p1, p2, { infiniteTime: isTraining, trainingMode: isTraining });
     round.startRound();
 
@@ -304,38 +410,45 @@ export class Game {
       isTraining,
       pvp,
       online,
+      team: teamSystem,
+      intro: new IntroSequence([p1, p2]),
+      introStep: -1,
+      skipRequested: false,
       ai: !pvp && !online ? new AIController(this.settings.difficulty) : null,
       matchEndHandled: false,
-      hitStopTimer: 0,
-      groundSword: null,
+      freeze: 0,
+      superFreeze: 0,
       netEvents: [],
       remote: { held: {}, pressed: {} },
       latest: null
     };
 
-    this.setupTouchForFight();
+    if (this.shouldShowTouch()) {
+      this.input.enableTouch(pvp ? [0, 1] : [0], pvp ? 'dual' : 'single', this.uiRoot, team);
+    }
 
-    this.hud = new FightHUD(this.uiRoot, p1, p2, round, {
-      online: Boolean(online),
-      onRestart: () => this.startFight({ isTraining, pvp }),
+    const again = () => this.startFight(config);
+    this.hud = new FightHUD(this.uiRoot, this.fight, {
+      audio: this.audio,
+      settings: this.settings,
+      showHints: this.settings.showHints && !this.shouldShowTouch(),
+      onRestart: again,
       onMenu: () => this.goToMainMenu(),
       onRematch: () => {
-        if (online === 'host') this.restartOnlineAsHost();
+        if (online === 'host') this.startOnlineAsHost('rematch');
         else if (online === 'guest') this.net.send({ t: 'rematch-req' });
-        else this.startFight({ isTraining, pvp });
+        else again();
+      },
+      onSkipIntro: () => {
+        this.fight.skipRequested = true;
       },
       onPauseToggle: (paused) => {
         if (!online) this.loop.setPaused(paused);
       }
     });
 
+    this.renderer.camera = { x: LOGICAL_WIDTH / 2, zoom: 1 };
     this.audio.startMusic('fight');
-  }
-
-  setupTouchForFight() {
-    if (!this.shouldShowTouch()) return;
-    if (this.fight.pvp) this.input.enableTouch([0, 1], 'dual', this.uiRoot);
-    else this.input.enableTouch([0], 'single', this.uiRoot);
   }
 
   // ----- Loop -----
@@ -349,81 +462,146 @@ export class Game {
     }
   }
 
+  readInputs() {
+    const { p1, p2, online, pvp, ai } = this.fight;
+    const input1 = online === 'host' ? this.pollLocalOnline() : this.input.pollPlayer(0);
+    let input2;
+    if (online === 'host') input2 = this.takeRemoteInput();
+    else if (pvp) input2 = this.input.pollPlayer(1);
+    else input2 = ai.getInput(p2, p1, this.combat.projectiles);
+    return [input1, input2];
+  }
+
+  updateIntro(dt) {
+    const f = this.fight;
+    const inputs = [this.pollLocalOnline()];
+    if (f.online === 'host') inputs.push(this.takeRemoteInput());
+    const kb = this.input.keyboard;
+    const skip = f.skipRequested || kb.wasPressed('Enter') || kb.wasPressed('Space') || inputs.some((i) => SKIP_PRESSES.some((k) => i[k]));
+    f.skipRequested = false;
+    for (const effect of f.intro.update(skip)) this.fx(effect);
+    if (f.intro.done) {
+      // positions and the round banner start fresh after the cutscene
+      f.round.startRound();
+    }
+    this.showIntroStep(f.intro.done ? -1 : f.intro.step);
+    this.renderer.particles.update(dt);
+    this.input.endStep();
+  }
+
+  showIntroStep(step) {
+    const f = this.fight;
+    const changed = step !== f.introStep;
+    f.introStep = step;
+    if (changed) this.hud.showIntro(step);
+    if (step === 0 || step === 1) {
+      const subject = step === 0 ? f.p1 : f.p2;
+      this.renderer.moveCamera({ x: subject.x, zoom: 2 }, changed);
+    } else if (step === 2) {
+      this.renderer.moveCamera({ x: LOGICAL_WIDTH / 2, zoom: 1 }, changed);
+    }
+  }
+
   updateFight(dt) {
-    if (this.fight.online === 'guest') {
+    const f = this.fight;
+    if (f.online === 'guest') {
       this.updateGuest(dt);
       return;
     }
-    const isHost = this.fight.online === 'host';
-
-    if (this.fight.hitStopTimer > 0) {
-      this.fight.hitStopTimer -= dt * 1000;
-      this.renderer.particles.update(dt);
+    const { p1, p2, round, team } = f;
+    const isHost = f.online === 'host';
+    const finish = () => {
       this.input.endStep();
+      this.hud.refresh();
       if (isHost) this.sendSnapshot();
+    };
+
+    if (!f.intro.done) {
+      this.updateIntro(dt);
+      finish();
       return;
     }
 
-    const { p1, p2, round, ai } = this.fight;
+    this.renderer.moveCamera(this.renderer.frameFighters(p1, p2));
 
-    if (round.isActive()) {
-      const input1 = isHost ? this.pollLocalOnline() : this.input.pollPlayer(0);
-      let input2;
-      if (isHost) input2 = this.takeRemoteInput();
-      else if (this.fight.pvp) input2 = this.input.pollPlayer(1);
-      else input2 = ai.getInput(dt, p2, p1, this.fight.groundSword);
-
-      p1.update(dt, input1, p2);
-      p2.update(dt, input2, p1);
-      // pickup must run before processEvents so its sfx event is consumed this frame
-      this.checkSwordPickup(p1);
-      this.checkSwordPickup(p2);
-      this.processEvents(p1);
-      this.processEvents(p2);
-      this.spawnLungeDust(p1);
-      this.spawnLungeDust(p2);
-      this.combat.update(dt, [p1, p2]);
-      // hits/disarms raised inside combat.update queue new events
-      this.processEvents(p1);
-      this.processEvents(p2);
-
-      let hitStop = 0;
-      for (const ev of this.combat.hitEvents) {
-        const attacker = ev.attackerIndex === 0 ? p1 : p2;
-        this.fx({
-          k: 'hit',
-          x: Math.round(ev.x),
-          y: Math.round(ev.y),
-          blocked: ev.blocked,
-          critical: ev.critical,
-          heavy: attacker.activeMoveKey === 'heavySlash'
-        });
-        hitStop = Math.max(hitStop, ev.blocked ? 45 : ev.critical ? 160 : 70);
+    if (f.freeze > 0) {
+      // hit-stop / super flash: nothing moves, but presses are still buffered
+      f.freeze -= 1;
+      if (f.superFreeze > 0) f.superFreeze -= 1;
+      for (const c of [p1, p2]) {
+        c.holdStill();
+        if (c.flashTimer > 0) c.flashTimer -= 1;
       }
-      if (hitStop > 0) this.fight.hitStopTimer = hitStop;
+      if (round.isActive()) {
+        const [input1, input2] = f.ai ? [this.input.pollPlayer(0), null] : this.readInputs();
+        p1.bufferInput(input1);
+        if (input2) p2.bufferInput(input2);
+      }
+      this.renderer.particles.update(dt * 0.35);
+      finish();
+      return;
     }
 
-    this.renderer.particles.update(dt);
-    if (!round.isActive()) {
-      // Character.update (which normally ticks the hit flash) is skipped between rounds
-      p1.flashTimer = Math.max(0, p1.flashTimer - dt * 1000);
-      p2.flashTimer = Math.max(0, p2.flashTimer - dt * 1000);
+    // fighters keep animating between rounds, they just stop taking commands
+    const [input1, input2] = round.isActive() ? this.readInputs() : [NO_INPUT, NO_INPUT];
+    p1.update(FIXED_DT, input1, p2);
+    p2.update(FIXED_DT, input2, p1);
+    this.processEvents(p1);
+    this.processEvents(p2);
+
+    this.combat.beginStep();
+    if (team) for (const effect of team.update(FIXED_DT)) this.fx(effect);
+    // also between rounds, so throws and projectiles in flight finish cleanly
+    this.combat.update([p1, p2]);
+    for (const ev of this.combat.hitEvents) {
+      this.fx({
+        k: 'hit',
+        x: Math.round(ev.x),
+        y: Math.round(ev.y),
+        a: ev.attackerIndex,
+        blocked: ev.blocked,
+        armored: ev.armored,
+        counter: Boolean(ev.counter),
+        heavy: ev.heavy,
+        slam: Boolean(ev.slam),
+        ko: ev.ko
+      });
+      f.freeze = Math.max(f.freeze, ev.stop);
     }
+    this.processEvents(p1);
+    this.processEvents(p2);
+    // training: the player's super bar is always full
+    if (f.isTraining) p1.meter = MAX_METER;
+
+    this.spawnRunDust(p1);
+    this.spawnRunDust(p2);
+    this.renderer.particles.update(dt);
+
     const prevPhase = round.phase;
     round.update(dt);
     if (round.phase !== prevPhase) {
-      if (round.phase === 'intro') this.fight.groundSword = null;
+      if (round.phase === 'intro') {
+        this.combat.reset();
+        team?.resetRound();
+      }
       if (round.phase === 'fight') this.fx({ k: 'sfx', s: 'round' });
-      if (round.phase === 'roundend') this.fx({ k: 'sfx', s: round.message === 'K.O.' ? 'ko' : 'round' });
+      if (round.phase === 'roundend') this.onRoundEnd();
     }
-    this.input.endStep();
-    if (this.hud) this.hud.refresh();
-    if (isHost) this.sendSnapshot();
+    finish();
 
-    if (round.phase === 'matchend' && !this.fight.matchEndHandled) {
-      this.fight.matchEndHandled = true;
+    if (round.phase === 'matchend' && !f.matchEndHandled) {
+      f.matchEndHandled = true;
       this.onMatchEnd(round.matchWinner);
     }
+  }
+
+  onRoundEnd() {
+    const { p1, p2, round } = this.fight;
+    this.fx({ k: 'sfx', s: round.message === 'K.O.' ? 'ko' : 'round' });
+    const r1 = p1.health / p1.maxHealth;
+    const r2 = p2.health / p2.maxHealth;
+    if (r1 > r2) p1.celebrate();
+    else if (r2 > r1) p2.celebrate();
   }
 
   // One-shot effects. On the host they are also queued for the guest.
@@ -438,29 +616,55 @@ export class Game {
       case 'sfx':
         this.audio.sfx(ev.s);
         break;
-      case 'hit':
-        if (ev.blocked) {
-          particles.spawnSpark(ev.x, ev.y, '#ffe9a8', 14);
-          particles.spawnRing(ev.x, ev.y, '#ffe9a8');
-          this.renderer.shake(3, 90);
-        } else if (ev.critical) {
-          this.renderer.shake(11, 260);
-          particles.spawnImpact(ev.x, ev.y, '#ff6b6b', 16);
-          particles.spawnSpark(ev.x, ev.y, '#ffffff', 18);
-          particles.spawnRing(ev.x, ev.y, '#ff6b6b');
-          particles.spawnRing(ev.x, ev.y, '#ffffff');
-        } else {
-          this.renderer.shake(ev.heavy ? 7 : 3, ev.heavy ? 170 : 100);
-          particles.spawnImpact(ev.x, ev.y, '#fff6a0', 10);
-          particles.spawnSpark(ev.x, ev.y, '#ffffff', 10);
-          particles.spawnRing(ev.x, ev.y, '#fff6a0');
+      case 'hit': {
+        if (ev.counter) {
+          this.audio.sfx('armor');
+          particles.spawnBurst(ev.x, ev.y, '#5fd4ff', 52);
+          this.hud?.announce('Contragolpe!');
+          this.renderer.shake(6, 160);
+          break;
         }
+        if (ev.blocked) {
+          this.audio.sfx('block');
+          particles.spawnBurst(ev.x, ev.y, '#6fc3ff', 20);
+          particles.spawnSpark(ev.x, ev.y, '#cfeaff', 8);
+          this.renderer.shake(2, 70);
+          break;
+        }
+        this.audio.sfx(ev.slam ? 'slam' : ev.armored ? 'armor' : 'hit');
+        const color = ev.armored ? '#ffd23f' : ev.heavy ? '#ff7a1a' : '#ffd23f';
+        particles.spawnBurst(ev.x, ev.y, color, ev.heavy ? 46 : 28);
+        particles.spawnImpact(ev.x, ev.y, color, ev.heavy ? 14 : 6);
+        particles.spawnSpark(ev.x, ev.y, '#ffffff', ev.heavy ? 14 : 6);
+        if (ev.ko) this.renderer.shake(14, 450);
+        else if (ev.slam) this.renderer.shake(12, 300);
+        else this.renderer.shake(ev.heavy ? 7 : 3, ev.heavy ? 160 : 80);
         break;
-      case 'disarm':
-        particles.spawnSpark(ev.x, ev.y, '#d0d6dc', 12);
+      }
+      case 'dust':
+        particles.spawnDust(ev.x, ev.y, ev.f);
         break;
-      case 'pickup':
-        particles.spawnRing(ev.x, GROUND_Y - 20, '#d0d6dc');
+      case 'quake':
+        this.audio.sfx('slam');
+        this.renderer.shake(9, 260);
+        particles.spawnDust(ev.x, GROUND_Y, 1);
+        particles.spawnDust(ev.x, GROUND_Y, -1);
+        break;
+      case 'swap':
+        particles.spawnRing(ev.x, GROUND_Y - 80, ev.a === 0 ? '#ffd23f' : '#ff5b6b', 60);
+        particles.spawnSpark(ev.x, GROUND_Y - 80, '#ffffff', 14);
+        break;
+      case 'sparks':
+        particles.spawnSpark(ev.x, GROUND_Y - 100, ev.c, 10);
+        break;
+      case 'roar':
+        particles.spawnRing(ev.x, GROUND_Y - 130, '#ffe9a8', 90);
+        this.renderer.shake(4, 120);
+        break;
+      case 'super':
+        this.audio.sfx('super');
+        this.fight.superFreeze = SUPER_FREEZE_FRAMES;
+        this.hud?.announce(ev.name);
         break;
       default:
         break;
@@ -468,36 +672,36 @@ export class Game {
   }
 
   processEvents(character) {
-    for (const ev of character.events) {
+    const f = this.fight;
+    const x = Math.round(character.x);
+    const y = Math.round(character.y);
+    // a partner command can add events while being handled
+    for (const ev of character.events.splice(0)) {
       if (ev.type === 'sfx') {
-        this.fx({ k: 'sfx', s: ev.sound });
-      } else if (ev.type === 'disarmed') {
-        // sword flies a little away from the opponent before landing
-        const opponent = character === this.fight.p1 ? this.fight.p2 : this.fight.p1;
-        const away = character.x >= opponent.x ? 1 : -1;
-        const landX = Math.max(STAGE_LEFT + 20, Math.min(STAGE_RIGHT - 20, ev.x + away * 120));
-        this.fight.groundSword = { x: landX, owner: character.playerIndex };
-        this.fx({ k: 'disarm', x: Math.round(ev.x), y: Math.round(ev.y) });
+        // the super sound is played by its own effect below
+        if (ev.sound !== 'super') this.fx({ k: 'sfx', s: ev.sound });
+      } else if (ev.type === 'projectile') {
+        this.combat.spawnProjectile(character, ev.key);
+      } else if (ev.type === 'dust') {
+        this.fx({ k: 'dust', x, y, f: character.facing });
+      } else if (ev.type === 'quake') {
+        this.fx({ k: 'quake', x });
+      } else if (ev.type === 'super') {
+        this.fx({ k: 'super', name: ev.name });
+        f.freeze = Math.max(f.freeze, SUPER_FREEZE_FRAMES);
+      } else if (f.team && (ev.type === 'assist' || ev.type === 'duo' || ev.type === 'swap')) {
+        for (const effect of f.team.handle(ev.type, character)) {
+          this.fx(effect);
+          if (effect.k === 'super') f.freeze = Math.max(f.freeze, SUPER_FREEZE_FRAMES);
+        }
       }
     }
-    character.events.length = 0;
   }
 
-  checkSwordPickup(character) {
-    const sword = this.fight.groundSword;
-    if (character.hasSword || !sword || sword.owner !== character.playerIndex) return;
-    if (Math.abs(character.x - sword.x) > 36) return;
-    character.pickUpSword();
-    this.fight.groundSword = null;
-    this.fx({ k: 'pickup', x: Math.round(sword.x) });
-  }
-
-  spawnLungeDust(character) {
-    const move = character.activeMove;
-    if (!move || !move.lunge || !character.grounded) return;
-    if (character.stateTime >= move.startup + move.active) return;
-    this.fight.dustTick = (this.fight.dustTick || 0) + 1;
-    if (this.fight.dustTick % 3 === 0) this.renderer.particles.spawnDust(character.x, character.y, character.facing);
+  spawnRunDust(character) {
+    const running = character.state === 'dash' || (character.isAttacking() && character.activeMove.lunge && !character.moveConnected);
+    if (!running || !character.grounded || character.frame % 4 !== 0) return;
+    this.renderer.particles.spawnDust(character.x, character.y, character.facing);
   }
 
   // ----- Online: host side -----
@@ -514,56 +718,24 @@ export class Game {
   onRemoteInput(i) {
     if (!this.fight || this.fight.online !== 'host' || !i) return;
     const r = this.fight.remote;
-    for (const key of ['left', 'right', 'up', 'down', 'block', 'punch', 'kick']) r.held[key] = Boolean(i[key]);
+    // keep every direction the guest passed through, for motion inputs
+    if (this.fight.intro.done && this.fight.round.isActive()) this.fight.p2.recordDirection(i);
+    for (const key of HELD_KEYS) r.held[key] = Boolean(i[key]);
     // press edges are latched until the host simulation consumes them, so a tap is never lost
-    for (const key of ['upPressed', 'punchPressed', 'kickPressed']) r.pressed[key] = r.pressed[key] || Boolean(i[key]);
+    for (const key of PRESS_KEYS) r.pressed[key] = r.pressed[key] || Boolean(i[key]);
   }
 
   takeRemoteInput() {
     const r = this.fight.remote;
-    const out = {};
-    for (const key of INPUT_KEYS) out[key] = false;
-    Object.assign(out, r.held, r.pressed);
+    const out = { ...NO_INPUT, ...r.held, ...r.pressed };
     r.pressed = {};
     return out;
   }
 
-  fighterSnapshot(c, now) {
-    return {
-      x: Math.round(c.x * 10) / 10,
-      y: Math.round(c.y * 10) / 10,
-      f: c.facing,
-      s: c.state,
-      st: Math.round(c.stateTime),
-      vy: Math.round(c.vy),
-      g: c.grounded ? 1 : 0,
-      hp: Math.round(c.health * 100) / 100,
-      sw: c.hasSword ? 1 : 0,
-      fl: c.flashTimer > 0 ? 1 : 0,
-      mk: c.activeMoveKey,
-      cc: c.comboCount,
-      ca: Math.min(99999, Math.round(now - c.lastHitLandedAt)),
-      rw: c.roundsWon
-    };
-  }
-
   sendSnapshot() {
     if (!this.net) return;
-    const { p1, p2, round, groundSword, netEvents } = this.fight;
-    const now = performance.now();
-    const snap = {
-      t: 'snap',
-      a: this.fighterSnapshot(p1, now),
-      b: this.fighterSnapshot(p2, now),
-      r: {
-        ph: round.phase,
-        msg: round.message,
-        tl: Math.round(round.timeLeft * 100) / 100,
-        rn: round.roundNumber,
-        mw: round.matchWinner ? (round.matchWinner === p1 ? 0 : 1) : -1
-      },
-      sw: groundSword ? { x: Math.round(groundSword.x), o: groundSword.owner } : null
-    };
+    const { netEvents } = this.fight;
+    const snap = packSnapshot(this.fight, this.combat);
     if (netEvents.length) {
       snap.ev = netEvents.slice();
       netEvents.length = 0;
@@ -583,20 +755,21 @@ export class Game {
     if (this.net) this.net.send(msg);
     this.input.endStep();
 
-    // keep animations flowing between snapshots
-    for (const c of [p1, p2]) {
-      c.stateTime += dt * 1000;
-      c.animElapsed += dt * 1000;
-      if (c.flashTimer > 0) c.flashTimer -= dt * 1000;
-    }
+    p1.holdStill();
+    p2.holdStill();
     if (f.latest) {
-      this.applySnapshot(f.latest);
+      const step = f.latest.in;
+      applySnapshot(f, this.combat, f.latest);
       f.latest = null;
+      f.intro.done = step < 0;
+      f.intro.step = step;
+      this.showIntroStep(step);
     }
-    this.spawnLungeDust(p1);
-    this.spawnLungeDust(p2);
+    if (f.introStep < 0) this.renderer.moveCamera(this.renderer.frameFighters(p1, p2));
+    this.spawnRunDust(p1);
+    this.spawnRunDust(p2);
     this.renderer.particles.update(dt);
-    if (this.hud) this.hud.refresh();
+    this.hud.refresh();
   }
 
   onSnapshot(m) {
@@ -605,56 +778,30 @@ export class Game {
     this.fight.latest = m;
   }
 
-  applySnapshot(m) {
-    const { p1, p2, round } = this.fight;
-    this.applyFighter(p1, m.a);
-    this.applyFighter(p2, m.b);
-    round.phase = m.r.ph;
-    round.message = m.r.msg;
-    round.timeLeft = m.r.tl;
-    round.roundNumber = m.r.rn;
-    round.matchWinner = m.r.mw < 0 ? null : m.r.mw === 0 ? p1 : p2;
-    this.fight.groundSword = m.sw ? { x: m.sw.x, owner: m.sw.o } : null;
-  }
-
-  applyFighter(c, d) {
-    c.x = d.x;
-    c.y = d.y;
-    c.facing = d.f;
-    c.state = d.s;
-    c.stateTime = d.st;
-    c.animElapsed = d.st;
-    c.vy = d.vy;
-    c.grounded = Boolean(d.g);
-    c.health = d.hp;
-    c.hasSword = Boolean(d.sw);
-    c.flashTimer = d.fl ? 100 : 0;
-    c.activeMoveKey = d.mk;
-    c.activeMove = d.mk ? c.data.moves[d.mk] : null;
-    c.comboCount = d.cc;
-    c.lastHitLandedAt = performance.now() - d.ca;
-    c.roundsWon = d.rw;
-  }
-
   onMatchEnd(winner) {
     this.records.matches += 1;
     this.records.wins[winner.data.id] = (this.records.wins[winner.data.id] || 0) + 1;
     Storage.saveRecords(this.records);
   }
 
-  render(now = performance.now()) {
-    this.renderer.beginFrame(now);
-    if (this.sceneName === 'fight' && this.fight) {
-      this.renderer.drawArena(this.fight.arena, this.bgTime);
-      if (this.fight.groundSword) this.renderer.drawSwordOnGround(this.fight.groundSword.x, now);
-      this.renderer.drawShadow(this.fight.p1);
-      this.renderer.drawShadow(this.fight.p2);
-      const order = this.fight.p1.x <= this.fight.p2.x ? [this.fight.p1, this.fight.p2] : [this.fight.p2, this.fight.p1];
-      for (const fighter of order) this.renderer.drawFighter(fighter, now);
-      this.renderer.particles.draw(this.renderer.ctx);
-    } else {
-      this.renderer.drawArena(this.bgArena, this.bgTime);
-      this.renderer.particles.draw(this.renderer.ctx);
+  render(now = performance.now(), alpha = 1) {
+    const r = this.renderer;
+    r.beginFrame(now);
+    if (this.sceneName !== 'fight' || !this.fight) {
+      r.drawArena(this.bgArena, this.bgTime);
+      return;
     }
+    const { p1, p2, superFreeze, round, team, arena, introStep } = this.fight;
+    r.applyCamera();
+    r.drawArena(arena, this.bgTime);
+    if (superFreeze > 0) r.dim(0.6);
+    const allies = team ? team.allies() : [];
+    for (const fighter of [...allies, p1, p2]) r.drawShadow(fighter, alpha);
+    for (const ally of allies) r.drawFighter(ally, alpha, now, 0.9);
+    // whoever is attacking is drawn on top
+    const order = p1.isAttacking() || p1.state === 'throwing' ? [p2, p1] : [p1, p2];
+    for (const fighter of order) r.drawFighter(fighter, alpha, now);
+    if (introStep < 0 && round.phase !== 'intro') for (const proj of this.combat.projectiles) r.drawProjectile(proj, now);
+    r.particles.draw(r.ctx);
   }
 }

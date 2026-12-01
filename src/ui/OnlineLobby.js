@@ -6,11 +6,16 @@ export class OnlineLobby {
     this.el = document.createElement('div');
     this.el.className = 'screen online-lobby';
     this.el.innerHTML = `
-      <div class="movelist-bg"></div>
+      <div class="screen-shade"></div>
       <h2>PVP ONLINE</h2>
       <div class="lobby-box">
         <p class="lobby-hint">Os dois jogadores precisam abrir o jogo no mesmo endereco:<br /><strong class="lobby-url"></strong></p>
         <p class="lobby-hint lobby-local-warning hidden">Voce abriu por <em>localhost</em>, que so funciona neste computador. O outro dispositivo (no mesmo wifi) deve abrir o endereco <strong>Network</strong> mostrado no terminal do <em>npm run dev</em>, algo como http://192.168.0.10:5173.</p>
+        <div class="mode-toggle">
+          <button data-mode="solo" class="is-active">1 x 1</button>
+          <button data-mode="team">DUPLA</button>
+        </div>
+        <p class="lobby-hint">(o modo vale para quem criar a sala)</p>
         <div class="lobby-actions">
           <button data-action="create">CRIAR SALA</button>
           <button data-action="join">ENTRAR EM UMA SALA</button>
@@ -41,7 +46,15 @@ export class OnlineLobby {
       audio.sfx('confirm');
       this.setBusy(true);
       this.setStatus('Conectando...');
-      callbacks.onCreate();
+      callbacks.onCreate(this.team);
+    });
+    this.team = false;
+    this.el.querySelectorAll('[data-mode]').forEach((button) => {
+      button.addEventListener('click', () => {
+        this.team = button.dataset.mode === 'team';
+        audio.sfx('select');
+        this.el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('is-active', b === button));
+      });
     });
     on('join', () => {
       audio.sfx('confirm');

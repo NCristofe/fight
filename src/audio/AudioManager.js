@@ -2,7 +2,7 @@
 // external/commercial audio files are used anywhere in the project.
 const MUSIC_PATTERNS = {
   menu: { notes: [196, 220, 246, 220, 261, 220, 246, 196], tempo: 220, wave: 'triangle' },
-  fight: { notes: [146, 146, 174, 146, 196, 174, 146, 130], tempo: 160, wave: 'square' },
+  fight: { notes: [110, 110, 146, 110, 164, 146, 110, 98, 110, 110, 146, 174, 164, 146, 130, 98], tempo: 130, wave: 'square' },
   select: { notes: [220, 246, 261, 293, 261, 246], tempo: 190, wave: 'triangle' }
 };
 
@@ -78,30 +78,64 @@ export class AudioManager {
 
   sfx(name) {
     switch (name) {
-      case 'slash':
-        this.noise({ duration: 0.09, gain: 0.22 });
-        this.tone({ freq: 900, slideTo: 300, duration: 0.09, type: 'sawtooth', gain: 0.12 });
+      case 'punch':
+        this.noise({ duration: 0.05, gain: 0.16 });
+        this.tone({ freq: 420, slideTo: 180, duration: 0.06, type: 'triangle', gain: 0.12 });
         break;
-      case 'heavySlash':
-        this.noise({ duration: 0.14, gain: 0.3 });
-        this.tone({ freq: 700, slideTo: 140, duration: 0.18, type: 'sawtooth', gain: 0.18 });
+      case 'kick':
+        this.noise({ duration: 0.09, gain: 0.2 });
+        this.tone({ freq: 300, slideTo: 120, duration: 0.11, type: 'triangle', gain: 0.15 });
         break;
-      case 'thrust':
-        this.noise({ duration: 0.06, gain: 0.2 });
-        this.tone({ freq: 500, slideTo: 900, duration: 0.08, type: 'triangle', gain: 0.15 });
+      case 'heavy':
+        this.noise({ duration: 0.14, gain: 0.26 });
+        this.tone({ freq: 200, slideTo: 70, duration: 0.18, type: 'sawtooth', gain: 0.16 });
         break;
-      case 'lowSlash':
-        this.noise({ duration: 0.11, gain: 0.25 });
-        this.tone({ freq: 600, slideTo: 200, duration: 0.11, type: 'sawtooth', gain: 0.14 });
+      case 'whiff':
+        this.noise({ duration: 0.08, gain: 0.14 });
         break;
-      case 'disarm':
-        this.tone({ freq: 1800, slideTo: 900, duration: 0.25, type: 'square', gain: 0.22 });
-        this.tone({ freq: 2400, slideTo: 1200, duration: 0.2, type: 'triangle', gain: 0.18, delay: 0.03 });
-        this.noise({ duration: 0.2, gain: 0.35 });
-        this.tone({ freq: 300, slideTo: 150, duration: 0.12, type: 'square', gain: 0.2, delay: 0.3 });
+      case 'jump':
+        this.tone({ freq: 260, slideTo: 520, duration: 0.08, type: 'sine', gain: 0.1 });
         break;
-      case 'pickup':
-        this.tone({ freq: 500, slideTo: 1000, duration: 0.14, type: 'triangle', gain: 0.25 });
+      case 'dash':
+        this.noise({ duration: 0.12, gain: 0.16 });
+        break;
+      case 'special':
+        this.tone({ freq: 380, slideTo: 1100, duration: 0.18, type: 'sawtooth', gain: 0.18 });
+        break;
+      case 'projectile':
+        this.tone({ freq: 900, slideTo: 260, duration: 0.3, type: 'sawtooth', gain: 0.18 });
+        this.tone({ freq: 1400, slideTo: 500, duration: 0.2, type: 'square', gain: 0.08 });
+        break;
+      case 'super':
+        this.tone({ freq: 120, slideTo: 960, duration: 0.55, type: 'sawtooth', gain: 0.3 });
+        this.tone({ freq: 240, slideTo: 1920, duration: 0.5, type: 'square', gain: 0.12 });
+        break;
+      case 'grab':
+        this.noise({ duration: 0.08, gain: 0.3 });
+        this.tone({ freq: 160, duration: 0.1, type: 'square', gain: 0.18 });
+        break;
+      case 'slam':
+        this.noise({ duration: 0.35, gain: 0.55 });
+        this.tone({ freq: 110, slideTo: 35, duration: 0.4, type: 'sine', gain: 0.5 });
+        break;
+      case 'fall':
+        this.noise({ duration: 0.14, gain: 0.25 });
+        this.tone({ freq: 90, slideTo: 45, duration: 0.15, type: 'sine', gain: 0.3 });
+        break;
+      case 'tag':
+        this.tone({ freq: 520, slideTo: 1040, duration: 0.14, type: 'square', gain: 0.18 });
+        this.noise({ duration: 0.1, gain: 0.18 });
+        break;
+      case 'taunt':
+        this.tone({ freq: 196, duration: 0.18, type: 'sawtooth', gain: 0.2 });
+        this.tone({ freq: 294, duration: 0.28, type: 'sawtooth', gain: 0.2, delay: 0.14 });
+        break;
+      case 'roar':
+        this.noise({ duration: 0.5, gain: 0.45 });
+        this.tone({ freq: 160, slideTo: 60, duration: 0.55, type: 'sawtooth', gain: 0.35 });
+        break;
+      case 'armor':
+        this.tone({ freq: 220, slideTo: 180, duration: 0.12, type: 'square', gain: 0.22 });
         break;
       case 'block':
         this.tone({ freq: 650, slideTo: 420, duration: 0.08, type: 'triangle', gain: 0.25 });

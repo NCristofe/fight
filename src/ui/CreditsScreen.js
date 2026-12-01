@@ -3,13 +3,13 @@ export class CreditsScreen {
     this.el = document.createElement('div');
     this.el.className = 'screen credits-screen';
     this.el.innerHTML = `
-      <div class="credits-bg"></div>
+      <div class="screen-shade"></div>
       <h2>CREDITOS</h2>
       <div class="credits-body">
-        <p><strong>DUELO DE LÂMINAS</strong></p>
-        <p>Jogo de luta 2D de espadas com bonecos-palito.</p>
+        <p><strong>VALE TUDO</strong></p>
+        <p>Jogo de luta de rua 2D com cinco lutadores, modo dupla e partidas online.</p>
         <p>Design, programacao, animacoes e sistema de combate.</p>
-        <p>Arte: bonecos e cenarios desenhados por codigo (canvas), sem imagens externas.</p>
+        <p>Arte: lutadores e cenarios desenhados por codigo (canvas), sem imagens externas.</p>
         <p>Audio: efeitos e musica gerados proceduralmente via Web Audio API.</p>
         <p>Construido com HTML5 Canvas, JavaScript moderno e Vite.</p>
       </div>

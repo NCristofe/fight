@@ -16,7 +16,8 @@ const TYPES = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
 };
 
 const server = http.createServer((req, res) => {
@@ -38,7 +39,9 @@ const server = http.createServer((req, res) => {
       res.writeHead(404).end('Not found');
       return;
     }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    // hashed build assets never change; the page, manifest and service worker must stay fresh
+    const cache = pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': cache });
     res.end(data);
   });
 });
@@ -46,5 +49,5 @@ const server = http.createServer((req, res) => {
 attachRelay(server, '/ws');
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Duelo de Laminas rodando em http://localhost:${port}`);
+  console.log(`Vale Tudo rodando em http://localhost:${port}`);
 });

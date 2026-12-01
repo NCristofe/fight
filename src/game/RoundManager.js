@@ -83,8 +83,11 @@ export class RoundManager {
     } else {
       this.message = 'TEMPO ESGOTADO';
       if (!this.trainingMode) {
-        if (this.p1.health > this.p2.health) this.p1.roundsWon += 1;
-        else if (this.p2.health > this.p1.health) this.p2.roundsWon += 1;
+        // fighters have different max health, so compare the fraction left
+        const r1 = this.p1.health / this.p1.maxHealth;
+        const r2 = this.p2.health / this.p2.maxHealth;
+        if (r1 > r2) this.p1.roundsWon += 1;
+        else if (r2 > r1) this.p2.roundsWon += 1;
       }
     }
     if (this.trainingMode) return;

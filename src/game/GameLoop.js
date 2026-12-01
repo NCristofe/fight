@@ -45,7 +45,8 @@ export class GameLoop {
         steps += 1;
       }
     }
-    this.render(now);
+    // how far we are into the next step, for smooth motion on any refresh rate
+    this.render(now, this.paused ? 1 : Math.min(1, this.accumulator / FIXED_DT));
     this.rafId = requestAnimationFrame(this.tick);
   }
 }
