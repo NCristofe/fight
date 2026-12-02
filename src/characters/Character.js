@@ -1,5 +1,5 @@
 import { GROUND_Y, STAGE_LEFT, STAGE_RIGHT, MAX_METER, DUO_COST } from '../utils/constants.js';
-import { lerpPose, easeOut, easeIn, clamp01 } from './poses.js';
+import { lerpPose, cyclePose, easeOut, easeIn, easeInOut, clamp01 } from './poses.js';
 import { recordDirection, completedMotions, MOTION_COMMANDS } from '../controls/motions.js';
 
 // All times here are in frames (one fixed simulation step each).
@@ -225,6 +225,19 @@ export class Character {
     return this.facing > 0 ? press.right && !press.left : press.left && !press.right;
   }
 
+  isBack(press) {
+    return this.facing > 0 ? press.left && !press.right : press.right && !press.left;
+  }
+
+  /** Picks the directional variant of a normal: down, forward, back or neutral. */
+  normalKey(base, press) {
+    const cap = base[0].toUpperCase() + base.slice(1);
+    if (press.down) return 'crouch' + cap;
+    if (this.isForward(press) && this.data.moves['f' + cap]) return 'f' + cap;
+    if (this.isBack(press) && this.data.moves['b' + cap]) return 'b' + cap;
+    return base;
+  }
+
   /** Turns the buffered buttons into the move they ask for, if any. */
   readCommand() {
     const { lp, hp, lk, hk, special } = this.buffer;
@@ -254,6 +267,7 @@ export class Character {
       let key = 'spNeutral';
       if (special.down) key = 'spDown';
       else if (this.isForward(special)) key = 'spForward';
+      else if (this.isBack(special) && this.data.moves.spBack) key = 'spBack';
       return { key, buttons: ['special'] };
     }
 
@@ -263,13 +277,10 @@ export class Character {
       return null;
     }
 
-    if (hp) {
-      if (hp.down) return { key: 'crouchHp', buttons: ['hp'] };
-      return { key: this.isForward(hp) ? 'fHp' : 'hp', buttons: ['hp'] };
-    }
-    if (hk) return { key: hk.down ? 'crouchHk' : 'hk', buttons: ['hk'] };
-    if (lp) return { key: lp.down ? 'crouchLp' : 'lp', buttons: ['lp'] };
-    if (lk) return { key: lk.down ? 'crouchLk' : 'lk', buttons: ['lk'] };
+    if (hp) return { key: this.normalKey('hp', hp), buttons: ['hp'] };
+    if (hk) return { key: this.normalKey('hk', hk), buttons: ['hk'] };
+    if (lp) return { key: this.normalKey('lp', lp), buttons: ['lp'] };
+    if (lk) return { key: this.normalKey('lk', lk), buttons: ['lk'] };
     return null;
   }
 
@@ -709,31 +720,35 @@ export class Character {
     this.wantsToCelebrate = true;
   }
 
-  targetPose() {
+  targetPose(a = 0) {
     const P = this.data.poses;
-    const t = this.stateTime;
-    const cycle = (frames, period) => {
-      const pos = (t / period) % frames.length;
-      const i = Math.floor(pos);
-      return lerpPose(frames[i], frames[(i + 1) % frames.length], pos - i);
-    };
+    const t = this.stateTime + a;
+    const speed = Math.max(0.6, Math.abs(this.vx) / 240);
 
     switch (this.state) {
       case 'idle':
         return lerpPose(P.guard, P.breathe, 0.5 - 0.5 * Math.cos(t / 11));
       case 'walk_forward':
-        return cycle(P.walk, 7);
-      case 'walk_back':
-        return cycle([P.walk[2], P.walk[1], P.walk[0], P.walk[3]], 8);
+      case 'walk_back': {
+        const fwd = this.state === 'walk_forward';
+        const frames = fwd ? P.walk : [P.walk[2], P.walk[1], P.walk[0], P.walk[3]];
+        const pose = cyclePose(frames, t * (fwd ? 0.145 : 0.125) * speed);
+        return { ...pose, offsetY: pose.offsetY - 1.5 * Math.abs(Math.sin(t * 0.145 * speed * Math.PI)) };
+      }
       case 'dash':
         return P.dash;
       case 'backdash':
         return P.backdash;
       case 'crouch':
-      case 'land':
         return P.crouch;
-      case 'jump':
-        return lerpPose(P.jumpRise, P.jumpFall, clamp01((this.vy + 250) / 500));
+      case 'land':
+        return { ...P.crouch, squash: 0.94 };
+      case 'jump': {
+        const pose = lerpPose(P.jumpRise, P.jumpFall, easeInOut(clamp01((this.vy + 300) / 600)));
+        // crouch first on take-off, stretch while rising
+        if (t < 4) return lerpPose(P.crouch, pose, easeOut(t / 4));
+        return { ...pose, squash: this.vy < -200 ? 1.04 : 1 };
+      }
       case 'block':
         return P.block;
       case 'crouchblock':
@@ -744,7 +759,10 @@ export class Character {
       }
       case 'hitstun': {
         const hurt = this.heavyStun ? P.hitHeavy : P.hit;
-        return lerpPose(hurt, P.guard, easeIn(clamp01(t / this.stunFrames)));
+        // a quick shake on impact that dies out, then ease back to guard
+        const shake = Math.sin(t * 2.4) * 3 * Math.max(0, 1 - t / 8);
+        const pose = lerpPose(hurt, P.guard, easeIn(clamp01(t / this.stunFrames)));
+        return { ...pose, offsetX: pose.offsetX + shake };
       }
       case 'airhit':
         return { ...P.airhit, spin: P.airhit.spin - Math.min(45, t * 3) };
@@ -766,7 +784,7 @@ export class Character {
       case 'throwing':
         return this.throwPose();
       case 'attack':
-        return this.attackPose();
+        return this.attackPose(a);
       default:
         return P.guard;
     }
@@ -781,24 +799,29 @@ export class Character {
     return lerpPose(frames[i], frames[i + 1], easeOut(k));
   }
 
-  // guard -> windup -> strike during startup, hold while active, ease back.
-  attackPose() {
+  // anticipation (guard -> windup), a fast snap into the strike with a little
+  // overshoot, hold while active, then a smooth return.
+  attackPose(a = 0) {
     const move = this.activeMove;
     const guard = move.crouching ? this.data.poses.crouch : move.air ? this.data.poses.jumpFall : this.data.poses.guard;
-    const t = this.stateTime;
+    const t = this.stateTime + a;
     if (t < move.startup) {
       const k = t / move.startup;
-      return k < 0.65 ? lerpPose(guard, move.windup, easeOut(k / 0.65)) : lerpPose(move.windup, move.strike, easeIn((k - 0.65) / 0.35));
+      return k < 0.6 ? lerpPose(guard, move.windup, easeInOut(k / 0.6)) : lerpPose(move.windup, move.strike, easeIn((k - 0.6) / 0.4));
     }
     const after = t - move.startup - move.active;
     if (after < 0) {
-      if (!move.hits || !move.rehit) return move.strike;
-      // multi-hit moves pump between the two poses, once per hit
-      const phase = ((t - move.startup) % move.rehit) / move.rehit;
-      return lerpPose(move.strike, move.windup, phase < 0.5 ? 0 : (phase - 0.5) * 1.4);
+      const into = t - move.startup;
+      if (move.hits && move.rehit) {
+        // multi-hit moves pump between the two poses, once per hit
+        const phase = (into % move.rehit) / move.rehit;
+        return lerpPose(move.strike, move.windup, phase < 0.5 ? 0 : (phase - 0.5) * 1.4);
+      }
+      // overshoot past the strike pose for a few frames, then settle
+      return into < 3 ? lerpPose(move.windup, move.strike, 1 + 0.16 * (1 - into / 3)) : move.strike;
     }
     const k = clamp01(after / move.recovery);
-    return k < 0.35 ? move.strike : lerpPose(move.strike, guard, easeOut((k - 0.35) / 0.65));
+    return k < 0.25 ? move.strike : lerpPose(move.strike, guard, easeInOut((k - 0.25) / 0.75));
   }
 
   throwPose() {
@@ -812,11 +835,14 @@ export class Character {
   }
 
   /** Pose to draw, cross-faded for a few frames after every state change. */
-  getRenderPose() {
-    let pose = this.targetPose();
-    if (this.blendFrom && this.stateTime < BLEND_FRAMES) {
-      pose = lerpPose(this.blendFrom, pose, easeOut((this.stateTime + 1) / (BLEND_FRAMES + 1)));
+  getRenderPose(alpha = 0) {
+    const a = Math.min(1, Math.max(0, alpha));
+    let pose = this.targetPose(a);
+    const len = this.state === 'attack' || this.state === 'hitstun' ? 3 : BLEND_FRAMES;
+    if (this.blendFrom && this.stateTime + a < len) {
+      pose = lerpPose(this.blendFrom, pose, easeOut((this.stateTime + a + 1) / (len + 1)));
     }
+    pose = { ...pose, air: !this.grounded };
     this.lastPose = pose;
     return pose;
   }
