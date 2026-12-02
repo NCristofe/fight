@@ -15,13 +15,18 @@ export const TOURO = createFighter({
     dashSpeed: 430, dashFrames: 17, backdashFrames: 18, airJumps: 0, width: 74, height: 162, weight: 1.3
   },
   passive: { furyBelow: 0.3, furyDamage: 1.3 },
+  // heavyweight: huge chest and arms, thick legs, small head
   look: {
-    thigh: 34, shin: 33, torso: 62, upperArm: 33, foreArm: 31, head: 16,
-    shoulderW: 56, waistW: 34, armW: 21, legW: 24, fist: 13,
     style: 'touro',
+    body: {
+      pelvis: 24, chest: 36, shoulderDrop: 7, shoulderW: 56, hipW: 15,
+      upperArm: 33, foreArm: 30, hand: 6.2, thigh: 34, shin: 32, ankleH: 7, foot: 27, meta: 0,
+      neck: 5, head: 16, neckW: 9, deltoid: 11, arm: 1.35, leg: 1.38,
+      torsoF: [14, 14, 15, 19, 17, 9], torsoB: [13, 14, 14, 18, 16, 9]
+    },
     palettes: [
-      { skin: '#b97a50', top: '#b3261e', pants: '#b3261e', boots: '#1b1416', gloves: '#e8d9b5', hair: '#201512', accent: '#e8c35c' },
-      { skin: '#b97a50', top: '#2f7d4a', pants: '#2f7d4a', boots: '#e9e2d0', gloves: '#1b1416', hair: '#c9c4bc', accent: '#f3e6c8' }
+      { skin: '#b97a50', shorts: '#b3261e', belt: '#1b1416', boots: '#1b1416', wraps: '#e8d9b5', hair: '#201512', tattoo: '#2a1a1c', trim: '#e8c35c' },
+      { skin: '#b97a50', shorts: '#2f7d4a', belt: '#e9e2d0', boots: '#e9e2d0', wraps: '#1b1416', hair: '#c9c4bc', tattoo: '#2a1a1c', trim: '#f3e6c8' }
     ]
   },
   guard: { lean: 18, head: -6, af: [-52, -62], ab: [-30, -78], lf: [-34, 36], lb: [28, 36] },
@@ -61,6 +66,14 @@ export const TOURO = createFighter({
       ai: { min: 130, max: 380 },
       windup: p({ lean: -16, af: [-175, -10], ab: [-170, -10], lf: [-20, 14], lb: [14, 14], y: -10 }),
       strike: p({ lean: 52, head: 12, af: [-42, -6], ab: [-36, -8], lf: [-82, 112], lb: [30, 112], x: 6 })
+    },
+    spBack: {
+      name: 'Ombrada', kind: 'special', startup: 9, active: 6, recovery: 22,
+      damage: 12, hitstun: 24, blockstun: 18, push: 520, sfx: 'heavy',
+      lunge: 120, armor: [2, 14],
+      hitbox: { x: 2, y: 130, w: 60, h: 90 },
+      windup: p({ lean: -8, head: 6, af: [-60, -100], ab: [-40, -110], lf: [-34, 40], lb: [30, 40] }),
+      strike: p({ lean: 42, head: 8, af: [-30, -110], ab: [-20, -110], lf: [-52, 44], lb: [44, 14], x: 12 })
     },
     super: {
       name: 'Fim da Linha', kind: 'super', startup: 7, active: 12, recovery: 40,
