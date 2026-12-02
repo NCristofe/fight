@@ -17,7 +17,7 @@ export const MOTION_COMMANDS = [
   { motion: 'qcf2', button: 'punch', key: 'super', text: '↓↘→↓↘→' },
   { motion: 'dp', button: 'punch', key: 'spDown', text: '→↓↘' },
   { motion: 'qcf', button: 'punch', key: 'spNeutral', text: '↓↘→' },
-  { motion: 'qcb', button: 'kick', key: 'spForward', text: '↓↙←' }
+  { motion: 'qcb', button: 'kick', key: 'spBack', text: '↓↙←' }
 ];
 
 const LINGER = 8; // the button may come this many frames after the last direction
