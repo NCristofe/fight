@@ -16,13 +16,18 @@ export const BETO = createFighter({
     dashSpeed: 690, dashFrames: 13, backdashFrames: 13, airJumps: 0, width: 58, height: 152, weight: 1.05
   },
   passive: null,
+  // middleweight boxer: broad shoulders, tapered waist, big gloves, shorter legs
   look: {
-    thigh: 33, shin: 33, torso: 55, upperArm: 29, foreArm: 28, head: 15,
-    shoulderW: 40, waistW: 24, armW: 15, legW: 17, fist: 13,
     style: 'beto',
+    body: {
+      pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 40, hipW: 12,
+      upperArm: 29, foreArm: 27, hand: 6.4, thigh: 32, shin: 31, ankleH: 6, foot: 24, meta: 0,
+      neck: 5, head: 15, neckW: 7, deltoid: 9, arm: 1.05, leg: 1.1,
+      torsoF: [11, 10.5, 10, 14, 12.5, 7], torsoB: [11, 10, 9.5, 12.5, 11.5, 7]
+    },
     palettes: [
-      { skin: '#6f4530', top: '#ff9c1a', pants: '#15151c', boots: '#ff9c1a', gloves: '#e5322d', hair: '#0d0a0a', accent: '#ff9c1a' },
-      { skin: '#6f4530', top: '#7b4bd1', pants: '#e9e9ef', boots: '#2b2b34', gloves: '#2f8bff', hair: '#0d0a0a', accent: '#7b4bd1' }
+      { skin: '#6f4530', trunks: '#15151c', trim: '#ff9c1a', boots: '#ff9c1a', gloves: '#e5322d', hair: '#0d0a0a' },
+      { skin: '#6f4530', trunks: '#e9e9ef', trim: '#7b4bd1', boots: '#2b2b34', gloves: '#2f8bff', hair: '#0d0a0a' }
     ]
   },
   guard: { lean: 16, head: 4, af: [-62, -112], ab: [-40, -125], lf: [-28, 24], lb: [22, 30] },
@@ -75,6 +80,14 @@ export const BETO = createFighter({
       hitbox: { x: 0, y: 150, w: 90, h: 80 },
       windup: p({ lean: 28, af: [20, -100] }),
       strike: p({ lean: 4, head: -8, af: [-140, -50], ab: [20, -100], x: 14 })
+    },
+    spBack: {
+      name: 'Esquiva e Gancho', kind: 'special', startup: 6, active: 8, recovery: 20,
+      damage: 12, hitstun: 26, blockstun: 16, push: 300, knockdown: true, sfx: 'heavy',
+      lunge: -240, invuln: [0, 8],
+      hitbox: { x: 8, y: 140, w: 74, h: 66 },
+      windup: p({ lean: -24, head: 14, af: [-80, -125], ab: [-70, -130], lf: [-30, 50], lb: [30, 50] }),
+      strike: p({ lean: 20, af: [-130, -60], ab: [20, -100], lf: [-50, 50], lb: [38, 12], x: 6 })
     },
     super: {
       name: 'Nocaute', kind: 'super', startup: 9, active: 36, recovery: 28,
