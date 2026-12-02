@@ -15,13 +15,18 @@ export const FERA = createFighter({
     dashSpeed: 680, dashFrames: 14, backdashFrames: 15, airJumps: 1, width: 62, height: 146, weight: 1.05
   },
   passive: { lifesteal: 0.22 },
+  // jaguar: digitigrade legs (walks on its toes), long arms, tail, feline head
   look: {
-    thigh: 32, shin: 34, torso: 56, upperArm: 31, foreArm: 32, head: 17,
-    shoulderW: 46, waistW: 24, armW: 17, legW: 19, fist: 10,
     style: 'onca',
+    body: {
+      pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 46, hipW: 12,
+      upperArm: 31, foreArm: 31, hand: 5.2, thigh: 31, shin: 29, ankleH: 5, foot: 22, meta: 16,
+      neck: 4, head: 17, neckW: 8, deltoid: 8, arm: 1.0, leg: 1.0,
+      torsoF: [11, 10, 10, 13.5, 12, 7.5], torsoB: [10, 9, 9, 12, 11, 7.5]
+    },
     palettes: [
-      { skin: '#e8a02c', top: '#f6e2b4', pants: '#4a3424', boots: '#e8a02c', gloves: '#f6e2b4', hair: '#2a1a0e', accent: '#7dff6a' },
-      { skin: '#34303c', top: '#6b6478', pants: '#5a1f24', boots: '#34303c', gloves: '#6b6478', hair: '#0e0c12', accent: '#ffd23f' }
+      { fur: '#e8a02c', spots: '#3a2210', belly: '#f6e2b4', shorts: '#4a3424', rope: '#c9a35a', claws: '#fff4dc', eye: '#e8ff7a' },
+      { fur: '#34303c', spots: '#14121a', belly: '#6b6478', shorts: '#5a1f24', rope: '#c9a35a', claws: '#e8e4f0', eye: '#ffd23f' }
     ]
   },
   guard: { lean: 30, head: -22, af: [-40, -55], ab: [-5, -65], lf: [-52, 68], lb: [22, 62] },
@@ -61,6 +66,14 @@ export const FERA = createFighter({
       ai: { min: 0, max: 105, antiAir: true },
       windup: p({ lean: 40, af: [30, -50], ab: [50, -40], lf: [-76, 115], lb: [26, 110] }),
       strike: p({ lean: -4, head: -20, af: [-168, -14], ab: [-140, -20], lf: [-50, 70], lb: [10, 30] })
+    },
+    spBack: {
+      name: 'Salto Atras', kind: 'special', startup: 8, active: 18, recovery: 10,
+      damage: 8, hitstun: 24, blockstun: 14, push: 240, sfx: 'special',
+      rise: { vx: -380, vy: -560 },
+      hitbox: { x: 0, y: 110, w: 70, h: 90 },
+      windup: p({ lean: 40, head: -30, lf: [-76, 115], lb: [26, 110] }),
+      strike: p({ lean: 20, head: -20, af: [-130, -20], ab: [-110, -20], lf: [-70, 70], lb: [10, 60] })
     },
     super: {
       name: 'Frenesi', kind: 'super', startup: 8, active: 42, recovery: 26,
