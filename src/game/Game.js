@@ -797,10 +797,12 @@ export class Game {
     if (superFreeze > 0) r.dim(0.6);
     const allies = team ? team.allies() : [];
     for (const fighter of [...allies, p1, p2]) r.drawShadow(fighter, alpha);
-    for (const ally of allies) r.drawFighter(ally, alpha, now, 0.9);
+    // animation holds still during hit-stop, positions keep interpolating
+    const animAlpha = this.fight.freeze > 0 ? 0 : alpha;
+    for (const ally of allies) r.drawFighter(ally, alpha, now, 0.9, animAlpha);
     // whoever is attacking is drawn on top
     const order = p1.isAttacking() || p1.state === 'throwing' ? [p2, p1] : [p1, p2];
-    for (const fighter of order) r.drawFighter(fighter, alpha, now);
+    for (const fighter of order) r.drawFighter(fighter, alpha, now, 1, animAlpha);
     if (introStep < 0 && round.phase !== 'intro') for (const proj of this.combat.projectiles) r.drawProjectile(proj, now);
     r.particles.draw(r.ctx);
   }
