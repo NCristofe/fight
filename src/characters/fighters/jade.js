@@ -16,13 +16,18 @@ export const JADE = createFighter({
     dashSpeed: 660, dashFrames: 13, backdashFrames: 13, airJumps: 0, width: 48, height: 146, weight: 0.9
   },
   passive: null,
+  // dancer's build: slim, very long legs, narrow waist, barefoot
   look: {
-    thigh: 36, shin: 35, torso: 48, upperArm: 26, foreArm: 26, head: 14,
-    shoulderW: 26, waistW: 17, armW: 10, legW: 15, fist: 6,
     style: 'jade',
+    body: {
+      pelvis: 20, chest: 31, shoulderDrop: 5, shoulderW: 24, hipW: 10,
+      upperArm: 26, foreArm: 25, hand: 4.0, thigh: 37, shin: 36, ankleH: 5, foot: 21, meta: 0,
+      neck: 7, head: 14, neckW: 4, deltoid: 5.5, arm: 0.75, leg: 0.82,
+      torsoF: [8, 6.8, 6.3, 8, 7, 4.2], torsoB: [8, 7, 6.3, 7.5, 6.5, 4.2]
+    },
     palettes: [
-      { skin: '#8d5a3b', top: '#14a866', pants: '#f1f1ea', boots: '#8d5a3b', gloves: '#ffd23f', hair: '#171012', accent: '#ffd23f' },
-      { skin: '#8d5a3b', top: '#d4367e', pants: '#2a2440', boots: '#8d5a3b', gloves: '#5fe0ff', hair: '#5a1d18', accent: '#5fe0ff' }
+      { skin: '#8d5a3b', top: '#14a866', pants: '#f1f1ea', hair: '#171012', accent: '#ffd23f', cord: '#ffd23f', lips: '#a8323b' },
+      { skin: '#8d5a3b', top: '#d4367e', pants: '#2a2440', hair: '#5a1d18', accent: '#5fe0ff', cord: '#5fe0ff', lips: '#c0405a' }
     ]
   },
   guard: { lean: 12, af: [-70, -80], ab: [20, -70], lf: [-38, 34], lb: [30, 34] },
@@ -60,6 +65,14 @@ export const JADE = createFighter({
       ai: { min: 40, max: 150 },
       windup: p({ lean: 70, head: 24, lf: [-40, 60], lb: [20, 40], y: -4 }),
       strike: p({ lean: 40, af: [-20, 0], ab: [10, 0], lf: [-150, 4], lb: [-30, 40], spin: 70, y: -16 })
+    },
+    spBack: {
+      name: 'Negativa', kind: 'special', level: 'low', startup: 8, active: 14, recovery: 16,
+      damage: 8, hitstun: 24, blockstun: 14, push: 260, knockdown: true, sfx: 'kick',
+      lunge: -260, lowProfile: [3, 22],
+      hitbox: { x: 10, y: 44, w: 100, h: 40 },
+      windup: p({ lean: 30, af: [-40, -60], ab: [20, -60], lf: [-70, 110], lb: [34, 114] }),
+      strike: p({ lean: -30, af: [20, -40], ab: [40, -40], lf: [-100, 8], lb: [30, 118], x: -4 })
     },
     super: {
       name: 'Roda de Fogo', kind: 'super', startup: 8, active: 48, recovery: 24,
