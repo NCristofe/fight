@@ -78,6 +78,58 @@ function normalTable(p) {
       windup: p({ lean: -18, af: [-175, -20], ab: [-160, -30] }),
       strike: p({ lean: 40, head: 14, af: [-62, -8], ab: [-52, -12], lf: [-55, 55], lb: [32, 24], x: 12 })
     },
+    // ----- forward (→ + button): advancing moves, they step into the opponent -----
+    fLp: {
+      name: 'Soco de Avanco', kind: 'light', startup: 6, active: 3, recovery: 11,
+      damage: 5, hitstun: 18, blockstun: 11, push: 190, sfx: 'punch', lunge: 170,
+      box: [22, 128, 82, 28],
+      windup: p({ lean: -6, af: [10, -110], ab: [-30, -120], lf: [-40, 30], lb: [28, 24] }),
+      strike: p({ lean: 30, af: [-96, -2], ab: [-20, -120], lf: [-52, 34], lb: [40, 14], x: 16, twist: 0.4 })
+    },
+    fLk: {
+      name: 'Chute de Avanco', kind: 'light', startup: 7, active: 4, recovery: 12,
+      damage: 6, hitstun: 18, blockstun: 11, push: 200, sfx: 'kick', lunge: 190,
+      box: [22, 100, 90, 32],
+      windup: p({ lean: 10, lf: [-30, 80], af: [-20, -110] }),
+      strike: p({ lean: -4, lf: [-92, 6], lb: [26, 22], af: [-30, -100], x: 12 })
+    },
+    fHk: {
+      name: 'Chute Giratorio', kind: 'heavy', knockdown: true, startup: 13, active: 5, recovery: 23,
+      damage: 13, hitstun: 24, blockstun: 16, push: 420, sfx: 'kick', lunge: 130,
+      box: [14, 134, 104, 52],
+      windup: p({ lean: 22, head: 10, lf: [-20, 40], lb: [34, 40], af: [-60, -90], ab: [30, -80], spin: 40, twist: -0.5 }),
+      strike: p({ lean: 4, lf: [-100, 6], lb: [20, 40], af: [20, -80], ab: [-70, -100], spin: 5, x: 10 })
+    },
+    // ----- back (← + button): spacing moves, they step away while hitting -----
+    bLp: {
+      name: 'Soco Recuado', kind: 'light', startup: 4, active: 3, recovery: 9,
+      damage: 3, hitstun: 16, blockstun: 10, push: 120, sfx: 'punch', lunge: -150,
+      box: [14, 128, 62, 28],
+      windup: p({ lean: -10, af: [-20, -125], x: -4 }),
+      strike: p({ lean: -4, head: 4, af: [-96, -2], ab: [10, -110], lf: [-20, 24], lb: [30, 26], x: -2 })
+    },
+    bLk: {
+      name: 'Chute Afastador', kind: 'light', startup: 6, active: 4, recovery: 10,
+      damage: 4, hitstun: 17, blockstun: 11, push: 420, sfx: 'kick', lunge: -170,
+      box: [20, 92, 96, 30],
+      windup: p({ lean: -12, lf: [-50, 100], af: [-10, -120], x: -4 }),
+      strike: p({ lean: -22, head: 6, lf: [-84, 4], lb: [10, 20], af: [20, -100], ab: [30, -90], x: -4 })
+    },
+    bHp: {
+      name: 'Empurrao', kind: 'heavy', startup: 9, active: 4, recovery: 18,
+      damage: 6, hitstun: 24, blockstun: 17, push: 620, sfx: 'heavy',
+      box: [12, 136, 64, 56],
+      windup: p({ lean: 14, af: [-40, -100], ab: [-30, -110], lf: [-34, 40], lb: [26, 40] }),
+      strike: p({ lean: 10, af: [-92, -6], ab: [-84, -10], lf: [-40, 36], lb: [34, 14], x: 8, twist: 0 })
+    },
+    bHk: {
+      name: 'Chute Anti-aereo', kind: 'heavy', startup: 8, active: 6, recovery: 20,
+      damage: 10, hitstun: 24, blockstun: 15, push: 220, sfx: 'kick', lunge: -110,
+      launch: { vx: 90, vy: -540 },
+      box: [2, 195, 72, 118],
+      windup: p({ lean: -20, head: -6, lf: [-40, 70], lb: [24, 40], af: [20, -90] }),
+      strike: p({ lean: -34, head: -12, lf: [-150, 8], lb: [10, 12], af: [40, -60], ab: [-30, -100], x: -6 })
+    },
     jumpPunch: {
       name: 'Soco Aereo', kind: 'heavy', air: true, level: 'overhead', startup: 6, active: 12, recovery: 6,
       damage: 8, hitstun: 21, blockstun: 13, push: 200, sfx: 'punch',
