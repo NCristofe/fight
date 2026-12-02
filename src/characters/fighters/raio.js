@@ -15,13 +15,18 @@ export const RAIO = createFighter({
     dashSpeed: 630, dashFrames: 13, backdashFrames: 14, airJumps: 1, width: 52, height: 150, weight: 1
   },
   passive: null,
+  // lean athlete: narrow build, long limbs, small hands
   look: {
-    thigh: 34, shin: 34, torso: 52, upperArm: 28, foreArm: 28, head: 15,
-    shoulderW: 32, waistW: 20, armW: 12, legW: 16, fist: 8,
     style: 'raio',
+    body: {
+      pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 32, hipW: 12,
+      upperArm: 28, foreArm: 27, hand: 4.6, thigh: 34, shin: 33, ankleH: 6, foot: 23, meta: 0,
+      neck: 6, head: 15, neckW: 5, deltoid: 7, arm: 0.88, leg: 1.0,
+      torsoF: [9, 8, 7.5, 10.5, 9.5, 5.5], torsoB: [9.5, 8.5, 7.5, 9.5, 8.5, 5.5]
+    },
     palettes: [
-      { skin: '#d99a6c', top: '#1f6fd6', pants: '#16386e', boots: '#10141f', gloves: '#f4f7fb', hair: '#1a1420', accent: '#ffd23f' },
-      { skin: '#d99a6c', top: '#e9edf2', pants: '#8d96a5', boots: '#2a2f3a', gloves: '#d4412f', hair: '#f2d15c', accent: '#d4412f' }
+      { skin: '#d99a6c', top: '#1f6fd6', pants: '#16386e', shoes: '#10141f', gloves: '#f4f7fb', hair: '#1a1420', accent: '#ffd23f' },
+      { skin: '#d99a6c', top: '#e9edf2', pants: '#8d96a5', shoes: '#2a2f3a', gloves: '#d4412f', hair: '#f2d15c', accent: '#d4412f' }
     ]
   },
   guard: { lean: 8, af: [-48, -100], ab: [-18, -122], lf: [-30, 22], lb: [24, 26] },
@@ -52,6 +57,14 @@ export const RAIO = createFighter({
       ai: { min: 0, max: 100, antiAir: true },
       windup: p({ lean: 24, af: [10, -80], lf: [-70, 100], lb: [30, 100] }),
       strike: p({ lean: -8, head: -10, af: [-172, -6], ab: [20, -80], lf: [-60, 90], lb: [14, 14] })
+    },
+    spBack: {
+      name: 'Recuo Eletrico', kind: 'special', startup: 5, active: 10, recovery: 18,
+      damage: 8, hitstun: 22, blockstun: 14, push: 380, sfx: 'special',
+      lunge: -420, invuln: [0, 6],
+      hitbox: { x: 6, y: 130, w: 80, h: 70 },
+      windup: p({ lean: -14, af: [40, -90], ab: [50, -80], lf: [-40, 40], lb: [34, 34] }),
+      strike: p({ lean: -10, head: -6, af: [-96, -2], ab: [-80, -8], lf: [-60, 40], lb: [30, 20], x: -4 })
     },
     super: {
       name: 'Tempestade', kind: 'super', startup: 12, active: 4, recovery: 30,
