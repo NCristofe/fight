@@ -45,7 +45,11 @@ botoes aparecem sozinhos.
 
 - **Defender:** segure para tras. Golpes baixos: tras + baixo. Golpes aereos e
   "por cima" furam a defesa agachada.
-- **Especiais:** Especial, → + Especial, ↓ + Especial.
+- **Golpes por direcao:** cada botao muda com a direcao. **→ + golpe** avanca
+  para cima do rival (pressao); **← + golpe** recua enquanto bate (espaco,
+  empurrao, anti-aereo); **↓ + golpe** e agachado. Veja a lista completa no
+  menu de pausa.
+- **Especiais:** Especial, → + Especial, ← + Especial, ↓ + Especial.
 - **Super:** barra cheia, Especial + soco forte (ou chute forte).
 - **Agarrao:** soco + chute.
 - **Correr:** dois toques para o lado.
@@ -119,9 +123,10 @@ src/
 ## Como criar ou ajustar um lutador
 
 `characters/fighters/common.js` define os golpes basicos que todos tem. Cada
-lutador ajusta velocidade, forca e alcance (`tune`) e define aparencia, golpes
+lutador ajusta velocidade, forca e alcance (`tune`) e define aparencia (`look`: corpo, proporcoes e cores), golpes
 especiais, golpe de parceiro (`assist`), ataque em dupla (`moves.duo`) e a
 provocacao (`intro`). Tempos em **frames** (60 por segundo); a animacao vem das
 poses `windup` → `strike`. Para adicionar um personagem, crie o arquivo e inclua
-em `characters/roster.js`; um visual novo precisa de um ramo em
-`CharacterSprite.js`.
+em `characters/roster.js`; um visual novo precisa de um plano de corpo em
+`characters/art/bodies.js`. `tools/poses.html` (com `npm run dev`) desenha todos os
+lutadores em varias poses para conferir o desenho sem jogar.
