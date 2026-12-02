@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, GROUND_Y } from '../utils/constants.js';
 import { drawCharacter } from '../characters/CharacterSprite.js';
+import { Secondary } from '../characters/art/secondary.js';
 
 const MAX_ZOOM = 1.36;
 const lerpX = (f, alpha) => f.prevX + (f.x - f.prevX) * alpha;
@@ -131,6 +132,9 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.particles = new ParticleSystem();
     this.trails = new Map(); // fighter -> recent afterimages
+    this.secondary = new Map(); // fighter -> hair/tail simulation
+    this.swipes = new Map(); // fighter -> recent hand/foot positions
+    this.lastDraw = new Map();
     this.camera = { x: LOGICAL_WIDTH / 2, zoom: 1 };
     this.shakeMag = 0;
     this.shakeUntil = 0;
@@ -204,8 +208,13 @@ export class Renderer {
     arena.draw(this.ctx, t);
   }
 
-  drawFighter(fighter, alpha = 1, time = performance.now(), opacity = 1) {
-    const pose = fighter.getRenderPose();
+  drawFighter(fighter, alpha = 1, time = performance.now(), opacity = 1, animAlpha = alpha) {
+    const pose = fighter.getRenderPose(animAlpha);
+    let sim = this.secondary.get(fighter);
+    if (!sim) this.secondary.set(fighter, (sim = new Secondary()));
+    const dt = Math.min(0.05, Math.max(0, (time - (this.lastDraw.get(fighter) ?? time)) / 1000));
+    this.lastDraw.set(fighter, time);
+    const open = ['hitstun', 'airhit', 'knockdown', 'taunt', 'lose'].includes(fighter.state) ? 1 : fighter.state === 'attack' && fighter.isHitActive() ? 0.7 : 0;
     const x = lerpX(fighter, alpha);
     const y = lerpY(fighter, alpha);
     this.drawAfterimages(fighter, x, y, pose);
@@ -215,13 +224,50 @@ export class Renderer {
     else if (fighter.isCountering()) glow = '#5fd4ff';
     else if (fighter.isFurious()) glow = '#ff4a2a';
     else if (fighter.state === 'enter') glow = '#ffffff';
-    drawCharacter(this.ctx, x, y, fighter.facing, pose, fighter.data.look, {
+    const tips = drawCharacter(this.ctx, x, y, fighter.facing, pose, fighter.data.look, {
       palette: fighter.palette,
       flash: fighter.flashTimer > 4,
       alpha: opacity,
       glow,
-      time
+      time,
+      mouth: open,
+      secondary: sim,
+      dt
     });
+    this.drawSwipes(fighter, tips, time);
+  }
+
+  // A fading streak behind whichever hand or foot is moving fast: this is what
+  // makes a punch or kick read as one smooth motion instead of two poses.
+  drawSwipes(fighter, tips, time) {
+    let rec = this.swipes.get(fighter);
+    if (!rec) this.swipes.set(fighter, (rec = {}));
+    const attacking = fighter.state === 'attack' || fighter.state === 'throwing';
+    const ctx = this.ctx;
+    for (const key of ['handFront', 'handBack', 'footFront', 'footBack']) {
+      const list = (rec[key] = rec[key] || []);
+      const p = tips[key];
+      const last = list[list.length - 1];
+      if (!last || time - last.t > 4) list.push({ x: p.x, y: p.y, t: time });
+      while (list.length && time - list[0].t > 120) list.shift();
+      if (!attacking || list.length < 3) continue;
+      const first = list[0];
+      const speed = Math.hypot(p.x - first.x, p.y - first.y);
+      if (speed < 26) continue;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = key.startsWith('foot') ? 'rgba(255,255,255,0.8)' : 'rgba(255,240,200,0.8)';
+      for (let i = 1; i < list.length; i++) {
+        const k = i / list.length;
+        ctx.globalAlpha = k * 0.55;
+        ctx.lineWidth = 2 + k * (key.startsWith('foot') ? 9 : 7);
+        ctx.beginPath();
+        ctx.moveTo(list[i - 1].x, list[i - 1].y);
+        ctx.lineTo(list[i].x, list[i].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   // Ghost copies behind dashes, specials and supers.
