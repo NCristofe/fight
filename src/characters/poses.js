@@ -18,7 +18,9 @@ const DEFAULT = {
   tilt: 0,
   spin: 0,
   offsetX: 0,
-  offsetY: 0
+  offsetY: 0,
+  squash: 1,
+  twist: 0
 };
 
 /** Short form for limbs: [shoulder, elbow] / [hip, knee]. */
@@ -35,7 +37,9 @@ export function makePose(base = DEFAULT, o = {}) {
     tilt: o.tilt ?? 0,
     spin: o.spin ?? 0,
     offsetX: o.x ?? 0,
-    offsetY: o.y ?? 0
+    offsetY: o.y ?? 0,
+    squash: o.squash ?? 1,
+    twist: o.twist ?? 0
   };
 }
 
@@ -54,12 +58,58 @@ export function lerpPose(a, b, t) {
     tilt: lerp(a.tilt, b.tilt, t),
     spin: lerp(a.spin, b.spin, t),
     offsetX: lerp(a.offsetX, b.offsetX, t),
-    offsetY: lerp(a.offsetY, b.offsetY, t)
+    offsetY: lerp(a.offsetY, b.offsetY, t),
+    squash: lerp(a.squash ?? 1, b.squash ?? 1, t),
+    twist: lerp(a.twist ?? 0, b.twist ?? 0, t)
   };
+}
+
+// Catmull-Rom through four poses: smooth cycles without a stop at every key.
+const cr = (p0, p1, p2, p3, t) => {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+};
+
+export function splinePose(p0, p1, p2, p3, t) {
+  const arm = (k) => ({
+    shoulder: cr(p0[k].shoulder, p1[k].shoulder, p2[k].shoulder, p3[k].shoulder, t),
+    elbow: cr(p0[k].elbow, p1[k].elbow, p2[k].elbow, p3[k].elbow, t)
+  });
+  const leg = (k) => ({
+    hip: cr(p0[k].hip, p1[k].hip, p2[k].hip, p3[k].hip, t),
+    knee: cr(p0[k].knee, p1[k].knee, p2[k].knee, p3[k].knee, t)
+  });
+  const num = (k) => cr(p0[k] ?? 0, p1[k] ?? 0, p2[k] ?? 0, p3[k] ?? 0, t);
+  return {
+    bodyLean: num('bodyLean'),
+    headTilt: num('headTilt'),
+    armFront: arm('armFront'),
+    armBack: arm('armBack'),
+    legFront: leg('legFront'),
+    legBack: leg('legBack'),
+    tilt: num('tilt'),
+    spin: num('spin'),
+    offsetX: num('offsetX'),
+    offsetY: num('offsetY'),
+    squash: cr(p0.squash ?? 1, p1.squash ?? 1, p2.squash ?? 1, p3.squash ?? 1, t),
+    twist: num('twist')
+  };
+}
+
+/** Looping animation: frames is a list of poses, pos a position in frames. */
+export function cyclePose(frames, pos) {
+  const n = frames.length;
+  const wrapped = ((pos % n) + n) % n;
+  const i = Math.floor(wrapped);
+  return splinePose(frames[(i + n - 1) % n], frames[i], frames[(i + 1) % n], frames[(i + 2) % n], wrapped - i);
 }
 
 export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 export const easeIn = (t) => t * t;
+export const easeInOut = (t) => t * t * (3 - 2 * t);
+/** Overshoots past 1 and settles back: the "snap" at the end of a punch. */
+export const easeOutBack = (t, k = 1.7) => 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2);
 export const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
 /** Builds the state poses every fighter needs from its own fighting stance. */
