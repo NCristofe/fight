@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Visualizador de sprites</title>
+<style>
+  body { margin: 0; background: #23212f; color: #ddd; font: 13px sans-serif; }
+  h1 { font-size: 15px; margin: 10px 12px 0; }
+  p { margin: 4px 12px; color: #9a97ad; }
+  #grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+  .cell { background: #2e2b3d; border-radius: 6px; padding: 6px; }
+  .cell b { display: block; font-weight: 600; margin-bottom: 4px; }
+  canvas { background: repeating-conic-gradient(#3a3750 0 25%, #2f2c42 0 50%) 0 0 / 16px 16px; }
+</style>
+</head>
+<body>
+<h1 id="title">Sprites</h1>
+<p>Use <code>?id=raio</code> para escolher o lutador e <code>&amp;base=/tools/teste/</code> para ler de outra pasta.</p>
+<div id="grid"></div>
+<script type="module" src="./sprites.js"></script>
+</body>
+</html>

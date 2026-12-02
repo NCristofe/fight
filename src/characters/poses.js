@@ -132,6 +132,8 @@ export function basePoses(guard) {
     block: p({ lean: -6, head: 6, af: [-72, -118], ab: [-62, -126], x: -4 }),
     crouchBlock: p({ lean: 6, head: 6, af: [-78, -112], ab: [-68, -120], lf: [-78, 112], lb: [34, 114] }),
     hit: p({ lean: -28, head: -18, af: [35, -30], ab: [60, -25], lf: [-8, 22], lb: [32, 40], x: -12 }),
+    hitHigh: p({ lean: -24, head: -36, af: [40, -30], ab: [70, -25], lf: [-8, 22], lb: [28, 38], x: -10 }),
+    hitLow: p({ lean: 24, head: 12, af: [10, -100], ab: [0, -110], lf: [-30, 62], lb: [30, 72], x: -8 }),
     hitHeavy: p({ lean: -40, head: -26, af: [70, -20], ab: [95, -20], lf: [-20, 40], lb: [30, 55], x: -18 }),
     airhit: p({ lean: -30, head: -20, af: [-150, -20], ab: [-120, -20], lf: [-60, 60], lb: [-20, 50], spin: -45 }),
     down: p({ lean: -4, head: -4, af: [110, -10], ab: [125, -10], lf: [-8, 8], lb: [8, 8], tilt: -90, x: -30, y: -10 }),

@@ -11,6 +11,10 @@ const GROUPS = [
       ['spForward', (k) => `→ + ${k.special}`],
       ['spBack', (k) => `← + ${k.special}`],
       ['spDown', (k) => `↓ + ${k.special}`],
+      ['exSpNeutral', (k) => `${k.special} + ${k.hp}`],
+      ['exSpForward', (k) => `→ + ${k.special} + ${k.hp}`],
+      ['exSpBack', (k) => `← + ${k.special} + ${k.hp}`],
+      ['exSpDown', (k) => `↓ + ${k.special} + ${k.hp}`],
       ['super', (k) => `${k.special} + ${k.hp}`],
       ['throw', (k) => `${k.lp} + ${k.lk}`]
     ]
@@ -43,7 +47,8 @@ const GROUPS = [
 /** What a move does, read from its data. */
 function describe(move) {
   const notes = [];
-  if (move.counter) return 'Se for atacado, devolve o golpe';
+  if (move.cost) notes.push(`EX: gasta ${move.cost}% da barra`);
+  if (move.counter) return notes.concat('janela maior de contragolpe').join(' · ');
   if (move.grab) notes.push('agarrao: ignora defesa');
   if (move.projectile) notes.push(move.projectile.style === 'wave' ? 'onda no chao: pule' : 'projetil');
   if (move.hits > 1 || move.projectile?.hits > 1) notes.push('varios acertos');

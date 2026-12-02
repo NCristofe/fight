@@ -22,8 +22,8 @@ export const BETO = createFighter({
     body: {
       pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 40, hipW: 12,
       upperArm: 29, foreArm: 27, hand: 6.4, thigh: 32, shin: 31, ankleH: 6, foot: 24, meta: 0,
-      neck: 5, head: 15, neckW: 7, deltoid: 9, arm: 1.05, leg: 1.1,
-      torsoF: [11, 10.5, 10, 14, 12.5, 7], torsoB: [11, 10, 9.5, 12.5, 11.5, 7]
+      neck: 6, head: 11.5, neckW: 6.8, deltoid: 9.5, arm: 1.07, leg: 1.12,
+      torsoF: [10.5, 9, 8.5, 14.5, 13, 6.5], torsoB: [10.5, 9, 8.5, 13, 11.5, 6.5]
     },
     palettes: [
       { skin: '#6f4530', trunks: '#15151c', trim: '#ff9c1a', boots: '#ff9c1a', gloves: '#e5322d', hair: '#0d0a0a' },

@@ -28,7 +28,10 @@ function packFighter(c) {
     cc: c.comboCount,
     cd: Math.round(c.comboDamage),
     ct: c.comboTimer,
-    rw: c.roundsWon
+    rw: c.roundsWon,
+    pw: c.power,
+    hz: c.hitZone,
+    hw: c.hitPower
   };
 }
 
@@ -65,6 +68,9 @@ function unpackFighter(c, d) {
   c.comboDamage = d.cd;
   c.comboTimer = d.ct;
   c.roundsWon = d.rw;
+  c.power = d.pw || 0;
+  c.hitZone = d.hz;
+  c.hitPower = d.hw;
 }
 
 export function packSnapshot(fight, combat) {

@@ -155,6 +155,23 @@ function normalTable(p) {
   };
 }
 
+export const EX_COST = 25;
+
+function makeEx(m) {
+  const ex = { ...m, name: m.name + ' EX', cost: EX_COST, ai: undefined, chip: 0.3 };
+  ex.startup = Math.max(3, m.startup - 2);
+  ex.recovery = Math.max(6, m.recovery - 4);
+  if (m.damage) ex.damage = Math.round(m.damage * 1.35 * 10) / 10;
+  if (m.hitstun) ex.hitstun = m.hitstun + 4;
+  if (m.push) ex.push = Math.round(m.push * 1.2);
+  if (m.counter) ex.counter = [m.counter[0], m.counter[1] + 14];
+  else if (m.projectile) ex.projectile = { ...m.projectile, speed: m.projectile.speed * 1.25, hits: (m.projectile.hits || 1) + 1 };
+  else if (m.hits) ex.hits = m.hits + 1;
+  // moves without a built-in defence get armor through the first hit
+  if (!m.counter && !m.projectile && !m.grab && m.damage > 0 && !m.armor) ex.armor = [1, ex.startup + 6];
+  return ex;
+}
+
 /**
  * Builds a complete fighter.
  *  tune: { speed (frame multiplier), power, reach, height }
@@ -172,7 +189,7 @@ export function createFighter({ guard: guardSpec, tune, normals = {}, specials, 
     const { box, ...move } = base;
     move.level = move.level || 'mid';
     move.startup = frames(move.startup);
-    move.recovery = frames(move.recovery);
+    move.recovery = frames(move.recovery * 0.82); // snappier recovery: less waiting, more playing
     move.damage = Math.round(move.damage * power * 10) / 10;
     if (box) {
       const [x, y, w, h] = box;
@@ -183,6 +200,10 @@ export function createFighter({ guard: guardSpec, tune, normals = {}, specials, 
   }
   for (const [key, move] of Object.entries(specials(p))) {
     moves[key] = { level: 'mid', chip: 0.2, ...move };
+  }
+  // EX versions: the same special for a slice of the bar, faster and stronger
+  for (const base of ['spNeutral', 'spForward', 'spBack', 'spDown']) {
+    if (moves[base]) moves['ex' + base[0].toUpperCase() + base.slice(1)] = makeEx(moves[base]);
   }
 
   return {

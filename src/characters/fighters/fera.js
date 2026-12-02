@@ -21,8 +21,8 @@ export const FERA = createFighter({
     body: {
       pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 46, hipW: 12,
       upperArm: 31, foreArm: 31, hand: 5.2, thigh: 31, shin: 29, ankleH: 5, foot: 22, meta: 16,
-      neck: 4, head: 17, neckW: 8, deltoid: 8, arm: 1.0, leg: 1.0,
-      torsoF: [11, 10, 10, 13.5, 12, 7.5], torsoB: [10, 9, 9, 12, 11, 7.5]
+      neck: 5, head: 14, neckW: 7.5, deltoid: 8.5, arm: 1.02, leg: 1.0,
+      torsoF: [10.5, 9, 8.5, 14, 12.5, 7], torsoB: [10, 8.5, 8.5, 12.5, 11, 7]
     },
     palettes: [
       { fur: '#e8a02c', spots: '#3a2210', belly: '#f6e2b4', shorts: '#4a3424', rope: '#c9a35a', claws: '#fff4dc', eye: '#e8ff7a' },

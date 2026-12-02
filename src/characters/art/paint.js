@@ -9,7 +9,7 @@
 import { add, mix, sub, unit, D2R } from './rig.js';
 
 export const OUTLINE = '#140c18';
-const OUT = 2.3;
+const OUT = 1.7;
 const SHADOW = 'rgba(46, 14, 62, 0.34)';
 const LIGHT = 'rgba(255, 244, 222, 0.26)';
 const FAR = 'rgba(24, 10, 40, 0.24)';
@@ -132,9 +132,21 @@ export function curve(ctx, a, c, b, color, width) {
   ctx.stroke();
 }
 
+function volumeGradient(ctx) {
+  // one soft top-to-bottom light ramp for the whole figure: gives the flat
+  // colors some roundness (lit from above, darker toward the floor)
+  const g = ctx.createLinearGradient(0, -135, 0, 70);
+  g.addColorStop(0, 'rgba(255,248,230,0.20)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(20,6,34,0.30)');
+  return g;
+}
+
 function shade(ctx, path, band, light) {
   ctx.save();
   ctx.clip(path);
+  ctx.fillStyle = volumeGradient(ctx);
+  ctx.fillRect(-120, -160, 240, 260);
   const dark = new Path2D();
   dark.addPath(path);
   dark.addPath(path, new DOMMatrix([1, 0, 0, 1, light.x * band, light.y * band]));
@@ -171,7 +183,7 @@ export function paintLayers(ctx, layers, { flat = null, flatOutline = null, glow
     for (const p of layer.parts) if (p.outline !== false) ctx.stroke(p.path);
     for (const p of layer.parts) {
       // clothes and gear get their own edge; skin over skin stays seamless
-      const seam = p.seam ?? (skins.includes(p.fill) ? 0 : 1.7);
+      const seam = p.seam ?? (skins.includes(p.fill) ? 0 : 1.2);
       if (seam && p.outline !== false) {
         ctx.strokeStyle = flatOutline || OUTLINE;
         ctx.lineWidth = seam * 2;

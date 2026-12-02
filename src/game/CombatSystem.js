@@ -5,7 +5,7 @@ const STORM_REHIT_FRAMES = 5;
 const ASSIST_DAMAGE = 0.6;
 
 // Freeze frames on contact: this is what gives hits their weight.
-const HIT_STOP = { light: 6, heavy: 10, special: 9, super: 4, duo: 4 };
+const HIT_STOP = { light: 4, heavy: 8, special: 8, super: 4, duo: 4 };
 
 export class CombatSystem {
   constructor() {
@@ -64,6 +64,8 @@ export class CombatSystem {
       attackerIndex: attacker.playerIndex,
       blocked: result.blocked,
       armored: result.armored,
+      parried: Boolean(result.parried),
+      punish: Boolean(result.punish),
       heavy: move.kind !== 'light',
       ko: defender.health <= 0,
       stop,

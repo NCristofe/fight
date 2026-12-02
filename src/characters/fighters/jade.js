@@ -22,8 +22,8 @@ export const JADE = createFighter({
     body: {
       pelvis: 20, chest: 31, shoulderDrop: 5, shoulderW: 24, hipW: 10,
       upperArm: 26, foreArm: 25, hand: 4.0, thigh: 37, shin: 36, ankleH: 5, foot: 21, meta: 0,
-      neck: 7, head: 14, neckW: 4, deltoid: 5.5, arm: 0.75, leg: 0.82,
-      torsoF: [8, 6.8, 6.3, 8, 7, 4.2], torsoB: [8, 7, 6.3, 7.5, 6.5, 4.2]
+      neck: 9, head: 11, neckW: 3.8, deltoid: 5.5, arm: 0.76, leg: 0.84,
+      torsoF: [7.5, 6, 5.5, 8.2, 7.4, 4], torsoB: [7.5, 6.2, 5.5, 7.5, 6.6, 4]
     },
     palettes: [
       { skin: '#8d5a3b', top: '#14a866', pants: '#f1f1ea', hair: '#171012', accent: '#ffd23f', cord: '#ffd23f', lips: '#a8323b' },

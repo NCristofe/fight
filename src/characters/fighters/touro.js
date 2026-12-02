@@ -21,8 +21,8 @@ export const TOURO = createFighter({
     body: {
       pelvis: 24, chest: 36, shoulderDrop: 7, shoulderW: 56, hipW: 15,
       upperArm: 33, foreArm: 30, hand: 6.2, thigh: 34, shin: 32, ankleH: 7, foot: 27, meta: 0,
-      neck: 5, head: 16, neckW: 9, deltoid: 11, arm: 1.35, leg: 1.38,
-      torsoF: [14, 14, 15, 19, 17, 9], torsoB: [13, 14, 14, 18, 16, 9]
+      neck: 6, head: 12.5, neckW: 8.5, deltoid: 12, arm: 1.38, leg: 1.4,
+      torsoF: [14, 13, 13, 20, 18, 8.5], torsoB: [13, 13, 13, 18.5, 16.5, 8.5]
     },
     palettes: [
       { skin: '#b97a50', shorts: '#b3261e', belt: '#1b1416', boots: '#1b1416', wraps: '#e8d9b5', hair: '#201512', tattoo: '#2a1a1c', trim: '#e8c35c' },

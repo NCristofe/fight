@@ -50,9 +50,29 @@ botoes aparecem sozinhos.
   empurrao, anti-aereo); **↓ + golpe** e agachado. Veja a lista completa no
   menu de pausa.
 - **Especiais:** Especial, → + Especial, ← + Especial, ↓ + Especial.
+- **Especiais EX (meio-termo):** Especial + soco forte (ou chute forte) com a
+  direcao do especial que quer (neutro, →, ←, ↓), gastando **25% da barra**. Fica
+  mais rapido e mais forte, com armadura contra um golpe ou um acerto a mais
+  (projeteis acertam duas vezes). Abaixo de 25% sai o especial normal.
+- **Cancelamentos:** um golpe que acertou pode ser cancelado em **pulo** (aperte
+  cima) ou em **dash** (dois toques). Dash cancelando um golpe que errou custa 15%
+  da barra. Golpes fracos encadeiam ate 4 vezes.
 - **Super:** barra cheia, Especial + soco forte (ou chute forte).
 - **Agarrao:** soco + chute.
-- **Correr:** dois toques para o lado.
+- **Correr:** dois toques para frente e segure (soltou, parou). Pular saindo da
+  corrida faz um salto longo.
+- **Salto curto:** toque rapido em cima. Segurando, e o salto completo.
+- **Rolamento / esquiva:** soco forte + chute forte. Com → rola para frente, com
+  ← para tras, sem direcao e uma esquiva no lugar. Intocavel no comeco, aberto
+  no fim.
+- **Parry:** toque → um instante antes do golpe acertar (janela de ~7 frames). O
+  golpe e desviado, voce ganha barra e o rival fica aberto. Errou o toque? Fica
+  meio segundo sem poder tentar de novo.
+- **Punicao:** acertar quem esta se recuperando de um golpe que errou da +25% de
+  dano e mostra "Punicao!".
+- **Modo Furia:** Especial + soco fraco + chute fraco, com pelo menos metade da
+  barra. Gasta a barra; quanto mais barra, mais tempo dura (ate ~11 s). Dano +25%
+  e movimento mais rapido, com aura laranja.
 - **Combos:** acertou, aperte o proximo: soco → soco forte → especial → super.
 
 Quem prefere o comando classico tambem pode usar as sequencias, iguais para
@@ -119,6 +139,13 @@ src/
   styles/                  CSS por tela
   utils/                   constantes e wrapper de localStorage
 ```
+
+## Arte dos lutadores (sprites)
+
+Cada lutador pode usar imagens PNG em `public/sprites/<id>/` no lugar do desenho
+feito por codigo. O formato, os nomes das animacoes e como conferir estao em
+[docs/ARTE.md](docs/ARTE.md). Resumo: solte os PNGs (`idle_00.png`, `lp_01.png`...),
+rode `node tools/make-manifest.mjs raio` e veja em `/tools/sprites.html?id=raio`.
 
 ## Como criar ou ajustar um lutador
 

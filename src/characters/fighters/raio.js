@@ -21,8 +21,8 @@ export const RAIO = createFighter({
     body: {
       pelvis: 22, chest: 34, shoulderDrop: 6, shoulderW: 32, hipW: 12,
       upperArm: 28, foreArm: 27, hand: 4.6, thigh: 34, shin: 33, ankleH: 6, foot: 23, meta: 0,
-      neck: 6, head: 15, neckW: 5, deltoid: 7, arm: 0.88, leg: 1.0,
-      torsoF: [9, 8, 7.5, 10.5, 9.5, 5.5], torsoB: [9.5, 8.5, 7.5, 9.5, 8.5, 5.5]
+      neck: 8, head: 11.5, neckW: 4.6, deltoid: 7.5, arm: 0.9, leg: 1.02,
+      torsoF: [8.5, 7, 6.5, 11, 10, 5], torsoB: [9, 7.5, 6.5, 9.5, 8.5, 5]
     },
     palettes: [
       { skin: '#d99a6c', top: '#1f6fd6', pants: '#16386e', shoes: '#10141f', gloves: '#f4f7fb', hair: '#1a1420', accent: '#ffd23f' },

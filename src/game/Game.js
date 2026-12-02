@@ -10,6 +10,7 @@ import { AIController } from './AIController.js';
 import { packSnapshot, applySnapshot } from './netSync.js';
 import { ARENAS } from './arenas.js';
 import { Character } from '../characters/Character.js';
+import { sprites } from '../characters/sprites/SpriteLibrary.js';
 import { getFighter, ROSTER } from '../characters/roster.js';
 import { InputManager } from '../controls/InputManager.js';
 import { AudioManager } from '../audio/AudioManager.js';
@@ -59,6 +60,11 @@ export class Game {
     this.bgTime = 0;
     this.bgArena = ARENAS[0];
     this.fight = null;
+
+    // fighters with sprite art in public/sprites/<id>/ use it; the rest keep the drawn body
+    sprites.load(ROSTER.map((f) => f.id)).then(() => {
+      if (this.sceneName === 'select') this.scene.refresh?.();
+    });
 
     this.loop = new GameLoop(this.update.bind(this), this.render.bind(this));
     this.wireVisibility();
@@ -562,6 +568,8 @@ export class Game {
         blocked: ev.blocked,
         armored: ev.armored,
         counter: Boolean(ev.counter),
+        parried: Boolean(ev.parried),
+        punish: Boolean(ev.punish),
         heavy: ev.heavy,
         slam: Boolean(ev.slam),
         ko: ev.ko
@@ -617,6 +625,15 @@ export class Game {
         this.audio.sfx(ev.s);
         break;
       case 'hit': {
+        if (ev.parried) {
+          this.audio.sfx('armor');
+          particles.spawnBurst(ev.x, ev.y, '#ffffff', 50);
+          particles.spawnRing(ev.x, ev.y, '#7dffb0', 70);
+          particles.spawnSpark(ev.x, ev.y, '#7dffb0', 12);
+          this.hud?.announce('Parry!');
+          this.renderer.shake(5, 140);
+          break;
+        }
         if (ev.counter) {
           this.audio.sfx('armor');
           particles.spawnBurst(ev.x, ev.y, '#5fd4ff', 52);
@@ -632,6 +649,7 @@ export class Game {
           break;
         }
         this.audio.sfx(ev.slam ? 'slam' : ev.armored ? 'armor' : 'hit');
+        if (ev.punish) this.hud?.announce('Punicao!');
         const color = ev.armored ? '#ffd23f' : ev.heavy ? '#ff7a1a' : '#ffd23f';
         particles.spawnBurst(ev.x, ev.y, color, ev.heavy ? 46 : 28);
         particles.spawnImpact(ev.x, ev.y, color, ev.heavy ? 14 : 6);
@@ -649,6 +667,18 @@ export class Game {
         this.renderer.shake(9, 260);
         particles.spawnDust(ev.x, GROUND_Y, 1);
         particles.spawnDust(ev.x, GROUND_Y, -1);
+        break;
+      case 'ex':
+        this.audio.sfx('special');
+        particles.spawnRing(ev.x, ev.y - 70, '#ffb347', 54);
+        particles.spawnSpark(ev.x, ev.y - 70, '#ffe08a', 10);
+        break;
+      case 'power':
+        this.audio.sfx('super');
+        particles.spawnRing(ev.x, GROUND_Y - 80, '#ff9a2a', 100);
+        particles.spawnSpark(ev.x, GROUND_Y - 80, '#ffd23f', 16);
+        this.hud?.announce('Modo Furia!');
+        this.renderer.shake(5, 160);
         break;
       case 'swap':
         particles.spawnRing(ev.x, GROUND_Y - 80, ev.a === 0 ? '#ffd23f' : '#ff5b6b', 60);
@@ -686,6 +716,11 @@ export class Game {
         this.fx({ k: 'dust', x, y, f: character.facing });
       } else if (ev.type === 'quake') {
         this.fx({ k: 'quake', x });
+      } else if (ev.type === 'ex') {
+        this.fx({ k: 'ex', x, y });
+      } else if (ev.type === 'power') {
+        this.fx({ k: 'power', x });
+        f.freeze = Math.max(f.freeze, 20);
       } else if (ev.type === 'super') {
         this.fx({ k: 'super', name: ev.name });
         f.freeze = Math.max(f.freeze, SUPER_FREEZE_FRAMES);
@@ -699,7 +734,7 @@ export class Game {
   }
 
   spawnRunDust(character) {
-    const running = character.state === 'dash' || (character.isAttacking() && character.activeMove.lunge && !character.moveConnected);
+    const running = character.state === 'dash' || character.state === 'run' || (character.isAttacking() && character.activeMove.lunge && !character.moveConnected);
     if (!running || !character.grounded || character.frame % 4 !== 0) return;
     this.renderer.particles.spawnDust(character.x, character.y, character.facing);
   }

@@ -154,6 +154,12 @@ export class AIController {
     }
 
     const input = { ...NO_INPUT, ...this.held };
+    // a CPU jump is a full jump: keep up held a few frames (a tap is a short hop)
+    if (this.queued.includes('up')) this.upHold = 14;
+    if ((this.upHold || 0) > 0) {
+      input.up = true;
+      this.upHold -= 1;
+    }
     for (const button of this.queued) {
       input[button] = true;
       input[`${button}Pressed`] = true;

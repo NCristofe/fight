@@ -1,0 +1,57 @@
+{
+  "faces": "right",
+  "anchor": [
+    126,
+    127
+  ],
+  "standHeight": 123,
+  "pixelArt": true,
+  "altHue": 140,
+  "animations": {
+    "idle": {
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "frames": 6,
+      "fps": 12,
+      "loop": true
+    },
+    "crouch": {
+      "frames": 4,
+      "fps": 14,
+      "loop": false
+    },
+    "block": {
+      "frames": 4,
+      "fps": 14,
+      "loop": false
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 14,
+      "loop": false
+    },
+    "knockdown": {
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "punch": {
+      "frames": 2,
+      "fps": 14,
+      "loop": false
+    },
+    "kick": {
+      "frames": 4,
+      "fps": 14,
+      "loop": false
+    },
+    "special": {
+      "frames": 7,
+      "fps": 14,
+      "loop": false
+    }
+  }
+}

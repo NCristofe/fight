@@ -1,5 +1,6 @@
 import { ROSTER, getFighter } from '../characters/roster.js';
 import { drawCharacter, drawPortrait } from '../characters/CharacterSprite.js';
+import { sprites } from '../characters/sprites/SpriteLibrary.js';
 import { lerpPose, easeOut, clamp01 } from '../characters/poses.js';
 import { MoveListScreen } from './MoveListScreen.js';
 
@@ -235,6 +236,10 @@ export class CharacterSelect {
     ctx.scale(1.3, 1.3);
     // a mirror pick gets the alternate colors, as in the fight
     const mirrored = this.picked.length >= 1 && this.sides.length > 1 && this.currentSide === 1 && this.picked.includes(fighter.id);
+    if (sprites.has(fighter.id)) {
+      sprites.drawAnim(ctx, fighter, ['idle'], this.time, 0, 0, 1, { palette: mirrored ? 1 : 0 });
+      return;
+    }
     drawCharacter(ctx, 0, 0, 1, this.previewPose(fighter), fighter.look, { palette: mirrored ? 1 : 0, time: this.time * 16 });
   }
 

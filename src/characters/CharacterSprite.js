@@ -12,6 +12,7 @@ import { solveRig, rigMatrix } from './art/rig.js';
 import { paintLayers } from './art/paint.js';
 import { BODIES } from './art/bodies.js';
 import { restChain } from './art/secondary.js';
+import { sprites } from './sprites/SpriteLibrary.js';
 
 const NO_LOOK_COLOR = '#fff';
 
@@ -75,6 +76,12 @@ export function drawPortrait(canvas, fighter, { palette = 0, facing = 1 } = {}) 
     ctx.moveTo(-10, size * (0.15 + i * 0.22));
     ctx.lineTo(size + 10, size * (i * 0.22 - 0.2));
     ctx.stroke();
+  }
+  if (sprites.has(fighter.id)) {
+    ctx.save();
+    sprites.drawPortrait(ctx, fighter, size, facing);
+    ctx.restore();
+    return;
   }
   const guard = poses.guard;
   const sk = solveRig(guard, look.body);

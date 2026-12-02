@@ -63,37 +63,115 @@ function text(ctx, value, x, y, size, color, { angle = 0, outline = null, glowCo
   ctx.restore();
 }
 
-// bystanders cheering at the back
+// Bystanders at the back: rounded shoulders, hair, varied clothes (tinted by the
+// stage color so they sit in the scene), some cheering with both arms up.
 function crowd(ctx, t, y, color, seed, scale = 1) {
-  for (let i = 0; i < 20; i++) {
-    const x = 18 + i * 49 + rnd(seed + i) * 26;
-    const bob = Math.max(0, Math.sin(t / (180 + rnd(i + 3) * 160) + i * 1.7)) * 6;
-    const h = (46 + rnd(seed + i * 5) * 20) * scale;
-    const top = y - h - bob;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, top, 10 * scale, 0, Math.PI * 2);
-    ctx.fill();
-    rect(ctx, x - 13 * scale, top + 9 * scale, 26 * scale, y - top, color);
-    // some raise an arm
-    if (rnd(seed + i * 9) > 0.65) stroke(ctx, [[x + 10 * scale, top + 18], [x + 22 * scale, top - 6 - bob]], color, 6 * scale);
+  const tints = [0, 18, -14, 30, -24, 8];
+  const hairs = ['#1a1214', '#2b1b14', '#3b2a1c', '#0e0c10', '#4a3424'];
+  for (let row = 0; row < 2; row++) {
+    const rowScale = scale * (row ? 0.86 : 1);
+    const base = y - row * 10;
+    for (let i = 0; i < 21; i++) {
+      const id = seed + i + row * 40;
+      const x = 10 + i * 47 + rnd(id) * 24 + (row ? 20 : 0);
+      const bob = Math.max(0, Math.sin(t / (170 + rnd(id + 3) * 170) + i * 1.7)) * 6 * (rnd(id + 8) > 0.4 ? 1 : 0.3);
+      const h = (50 + rnd(id * 5) * 22) * rowScale;
+      const top = base - h - bob;
+      const w = (24 + rnd(id + 2) * 8) * rowScale;
+      // each person wears their own muted color on top of the stage's tone
+      const [r0, g0, b0] = shiftColor(color, tints[(i + row) % tints.length] - row * 10);
+      const r = Math.min(255, r0 + rnd(id + 11) * 70) | 0;
+      const g = Math.min(255, g0 + rnd(id + 12) * 55) | 0;
+      const b = Math.min(255, b0 + rnd(id + 13) * 70) | 0;
+      const shade = `rgb(${r},${g},${b})`;
+      const dark = `rgb(${r * 0.7 | 0},${g * 0.7 | 0},${b * 0.7 | 0})`;
+      // arms up for the excited ones
+      if (rnd(id + 9) > 0.62) {
+        const sway = Math.sin(t / 150 + i) * 3;
+        for (const side of [-1, 1]) {
+          if (rnd(id + side * 7) > 0.35) stroke(ctx, [[x + side * w * 0.42, top + 20 * rowScale], [x + side * w * 0.7 + sway, top - 10 * rowScale - bob]], shade, 6 * rowScale);
+        }
+      }
+      // torso with sloped shoulders
+      ctx.fillStyle = shade;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, base);
+      ctx.lineTo(x - w / 2, top + 22 * rowScale);
+      ctx.quadraticCurveTo(x - w / 2, top + 11 * rowScale, x - w * 0.22, top + 10 * rowScale);
+      ctx.lineTo(x + w * 0.22, top + 10 * rowScale);
+      ctx.quadraticCurveTo(x + w / 2, top + 11 * rowScale, x + w / 2, top + 22 * rowScale);
+      ctx.lineTo(x + w / 2, base);
+      ctx.fill();
+      ctx.fillStyle = dark;
+      ctx.fillRect(x + w * 0.12, top + 14 * rowScale, w * 0.38, base - top);
+      // head and hair
+      const hr = 8.5 * rowScale;
+      ctx.fillStyle = dark;
+      ctx.fillRect(x - 3 * rowScale, top + 4 * rowScale, 6 * rowScale, 9 * rowScale);
+      ctx.beginPath();
+      ctx.arc(x, top, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hairs[(i + row * 3) % hairs.length];
+      ctx.beginPath();
+      ctx.arc(x, top - 1.5 * rowScale, hr * 1.02, Math.PI, 0);
+      ctx.fill();
+    }
   }
 }
 
+function shiftColor(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, v + amount));
+  return [c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255)];
+}
+
+// Distant buildings: lit from above, rooftop clutter, warm and cool windows
+// that glow, and a haze that fades the lower part into the distance.
 function skyline(ctx, seed, base, minH, maxH, color, windowColor, t) {
   let x = -10;
+  const [cr, cg, cb] = shiftColor(color, 0);
   for (let i = 0; x < W; i++) {
     const w = 60 + rnd(seed + i) * 70;
     const h = minH + rnd(seed + i * 3) * (maxH - minH);
-    rect(ctx, x, base - h, w, h, color);
+    const g = ctx.createLinearGradient(0, base - h, 0, base);
+    g.addColorStop(0, `rgb(${Math.min(255, cr + 26)},${Math.min(255, cg + 24)},${Math.min(255, cb + 30)})`);
+    g.addColorStop(1, color);
+    rect(ctx, x, base - h, w, h, g);
+    rect(ctx, x, base - h, w, 2, 'rgba(255,255,255,0.14)'); // roof edge catching light
+    rect(ctx, x, base - h, 2, h, 'rgba(255,255,255,0.07)');
+    rect(ctx, x + w - 3, base - h, 3, h, 'rgba(0,0,0,0.25)');
+    // rooftop clutter
+    const kind = Math.floor(rnd(seed + i * 7) * 4);
+    if (kind === 0) {
+      rect(ctx, x + w * 0.2, base - h - 8, w * 0.3, 8, color);
+      rect(ctx, x + w * 0.2 + 4, base - h - 12, 10, 4, color);
+    } else if (kind === 1) {
+      stroke(ctx, [[x + w * 0.6, base - h], [x + w * 0.6, base - h - 26]], color, 2);
+      rect(ctx, x + w * 0.6 - 4, base - h - 28, 8, 3, '#ff5a4a');
+    } else if (kind === 2) {
+      rect(ctx, x + w * 0.3, base - h - 14, 22, 14, color);
+      rect(ctx, x + w * 0.3 - 3, base - h - 17, 28, 4, color);
+    }
     for (let wy = base - h + 10; wy < base - 14; wy += 18) {
       for (let wx = x + 8; wx < x + w - 12; wx += 15) {
         const n = rnd(wx * 7.3 + wy * 1.7 + seed);
-        if (n > 0.62) rect(ctx, wx, wy, 7, 9, n > 0.985 && Math.sin(t / 400 + n * 40) > 0 ? '#1b1b30' : windowColor);
+        if (n <= 0.6) continue;
+        const flicker = n > 0.985 && Math.sin(t / 400 + n * 40) > 0;
+        const warm = n > 0.8;
+        if (!flicker) {
+          ctx.fillStyle = warm ? 'rgba(255,214,120,0.16)' : 'rgba(150,170,255,0.1)';
+          ctx.fillRect(wx - 2, wy - 2, 11, 13);
+        }
+        rect(ctx, wx, wy, 7, 9, flicker ? '#1b1b30' : warm ? '#ffd98a' : windowColor);
       }
     }
     x += w + 4;
   }
+  // distance haze: the bottom of the skyline dissolves into the sky
+  const haze = ctx.createLinearGradient(0, base - maxH, 0, base);
+  haze.addColorStop(0, 'rgba(0,0,0,0)');
+  haze.addColorStop(1, 'rgba(120,90,170,0.22)');
+  rect(ctx, 0, base - maxH - 30, W, maxH + 30, haze);
 }
 
 function neonStreet(ctx, t) {
@@ -333,10 +411,151 @@ function court(ctx, t) {
   stroke(ctx, [[0, 460], [W, 460]], '#f4e8da', 3);
 }
 
+// ----- finishing: texture, light, haze, weather and vignette -----
+
+let noiseTile = null;
+function noisePattern(ctx) {
+  if (noiseTile) return noiseTile;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const img = g.createImageData(256, 256);
+  for (let i = 0; i < 256 * 256; i++) {
+    const v = 128 + (rnd(i * 1.37) - 0.5) * 70 + (rnd(Math.floor(i / 256) * 3.1) - 0.5) * 10;
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  noiseTile = ctx.createPattern(c, 'repeat');
+  return noiseTile;
+}
+
+function shaft(ctx, x, y, topW, botW, h, color) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x - topW / 2, y);
+  ctx.lineTo(x + topW / 2, y);
+  ctx.lineTo(x + botW / 2, y + h);
+  ctx.lineTo(x - botW / 2, y + h);
+  ctx.fill();
+}
+
+function weather(ctx, t, kind) {
+  if (kind === 'rain') {
+    ctx.strokeStyle = 'rgba(190,210,255,0.3)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const sp = 0.7 + rnd(i + 5) * 0.6;
+      const x = (rnd(i) * (W + 200) - t * 0.05 * sp) % (W + 200);
+      const y = (rnd(i + 9) * H + t * 0.9 * sp) % H;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 5, y + 16);
+    }
+    ctx.stroke();
+  } else {
+    const warm = kind === 'embers';
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) {
+      const x = (rnd(i) * W + Math.sin(t / 1300 + i) * 24 + t * 0.012 * (1 + rnd(i + 2))) % W;
+      const y = warm ? H - ((rnd(i + 9) * H + t * 0.02 * (0.5 + rnd(i))) % H) : (rnd(i + 9) * (G - 40) + Math.sin(t / 1700 + i * 2) * 14);
+      ctx.fillStyle = warm ? `rgba(255,${150 + rnd(i) * 80 | 0},80,${0.25 + rnd(i + 4) * 0.3})` : `rgba(255,244,220,${0.14 + rnd(i + 4) * 0.2})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.8 + rnd(i + 6) * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+// per-stage lighting: [x, y, radius, color] glows, [x, y, topW, botW, h, color] shafts
+const LOOKS = {
+  neon: {
+    haze: 'rgba(110,40,120,0.34)', grade: 'rgba(70,20,110,0.16)', fx: 'rain',
+    glows: [[130, 360, 150, 'rgba(255,61,129,0.22)'], [370, 360, 150, 'rgba(46,230,255,0.2)'], [610, 360, 150, 'rgba(255,210,63,0.2)'], [850, 360, 150, 'rgba(125,255,106,0.18)']],
+    shafts: [[100, 250, 10, 150, 200, 'rgba(255,230,190,0.2)'], [860, 250, 10, 150, 200, 'rgba(255,230,190,0.2)']],
+    props: lampPosts
+  },
+  beco: {
+    haze: 'rgba(60,40,70,0.3)', grade: 'rgba(20,10,40,0.2)', fx: 'dust',
+    glows: [[200, 120, 220, 'rgba(255,170,90,0.22)'], [760, 150, 200, 'rgba(120,200,255,0.16)']],
+    shafts: [[250, 0, 40, 220, 400, 'rgba(255,215,160,0.18)']]
+  },
+  laje: {
+    haze: 'rgba(255,150,90,0.3)', grade: 'rgba(255,120,60,0.1)', fx: 'embers',
+    glows: [[520, 250, 360, 'rgba(255,220,150,0.3)']],
+    shafts: []
+  },
+  metro: {
+    haze: 'rgba(80,100,120,0.2)', grade: 'rgba(30,50,80,0.12)', fx: 'dust',
+    glows: [[110, 40, 150, 'rgba(235,255,230,0.3)'], [290, 40, 150, 'rgba(235,255,230,0.3)'], [470, 40, 150, 'rgba(235,255,230,0.3)'], [830, 40, 150, 'rgba(235,255,230,0.3)']],
+    shafts: [[110, 40, 100, 220, 380, 'rgba(235,255,225,0.14)'], [290, 40, 100, 220, 380, 'rgba(235,255,225,0.14)'], [470, 40, 100, 220, 380, 'rgba(235,255,225,0.12)'], [830, 40, 100, 220, 380, 'rgba(235,255,225,0.14)']]
+  },
+  quadra: {
+    haze: 'rgba(255,225,170,0.22)', grade: 'rgba(255,170,90,0.08)', fx: 'dust',
+    glows: [[120, 40, 420, 'rgba(255,245,200,0.45)']],
+    shafts: [[140, 0, 30, 360, 460, 'rgba(255,245,200,0.12)']]
+  }
+};
+
+function lampPosts(ctx, t) {
+  for (const x of [100, 860]) {
+    rect(ctx, x - 3, 252, 6, G - 252, '#0d0a18');
+    rect(ctx, x - 3, 252, 26 * Math.sign(480 - x), 5, '#0d0a18');
+    const lx = x + 24 * Math.sign(480 - x);
+    glow(ctx, lx, 262, 46, 'rgba(255,236,190,0.7)');
+    rect(ctx, lx - 9, 255, 18, 6, '#fff0cf');
+  }
+}
+
+function finish(ctx, t, id) {
+  const look = LOOKS[id];
+  if (!look) return;
+  // horizon haze
+  const hz = ctx.createLinearGradient(0, G - 170, 0, G);
+  hz.addColorStop(0, 'rgba(0,0,0,0)');
+  hz.addColorStop(1, look.haze);
+  rect(ctx, 0, G - 170, W, 170, hz);
+  look.props?.(ctx, t);
+  // light
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, c] of look.glows) glow(ctx, x, y, r, c);
+  for (const [x, y, tw, bw, h, c] of look.shafts) shaft(ctx, x, y, tw, bw, h, c);
+  ctx.globalCompositeOperation = 'source-over';
+  // floor: darker toward the viewer with a soft sheen where the fight happens
+  const floor = ctx.createLinearGradient(0, G, 0, H);
+  floor.addColorStop(0, 'rgba(255,255,255,0.1)');
+  floor.addColorStop(0.35, 'rgba(0,0,0,0.05)');
+  floor.addColorStop(1, 'rgba(0,0,0,0.42)');
+  rect(ctx, 0, G - 4, W, H - G + 4, floor);
+  weather(ctx, t, look.fx);
+  // grit
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = noisePattern(ctx);
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  rect(ctx, 0, 0, W, H, look.grade);
+  // vignette
+  const v = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.68);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.5)');
+  rect(ctx, 0, 0, W, H, v);
+}
+
+const finished = (id, draw) => (ctx, t) => {
+  draw(ctx, t);
+  finish(ctx, t, id);
+};
+
 export const ARENAS = [
-  { id: 'neon', name: 'Avenida Neon', draw: neonStreet },
-  { id: 'beco', name: 'Beco do Grafite', draw: graffitiAlley },
-  { id: 'laje', name: 'Laje no Fim de Tarde', draw: rooftopSunset },
-  { id: 'metro', name: 'Estação de Metrô', draw: subway },
-  { id: 'quadra', name: 'Quadra da Quebrada', draw: court }
+  { id: 'neon', name: 'Avenida Neon', draw: finished('neon', neonStreet) },
+  { id: 'beco', name: 'Beco do Grafite', draw: finished('beco', graffitiAlley) },
+  { id: 'laje', name: 'Laje no Fim de Tarde', draw: finished('laje', rooftopSunset) },
+  { id: 'metro', name: 'Estação de Metrô', draw: finished('metro', subway) },
+  { id: 'quadra', name: 'Quadra da Quebrada', draw: finished('quadra', court) }
 ];

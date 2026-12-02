@@ -1,6 +1,7 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, GROUND_Y } from '../utils/constants.js';
 import { drawCharacter } from '../characters/CharacterSprite.js';
 import { Secondary } from '../characters/art/secondary.js';
+import { sprites } from '../characters/sprites/SpriteLibrary.js';
 
 const MAX_ZOOM = 1.36;
 const lerpX = (f, alpha) => f.prevX + (f.x - f.prevX) * alpha;
@@ -217,13 +218,25 @@ export class Renderer {
     const open = ['hitstun', 'airhit', 'knockdown', 'taunt', 'lose'].includes(fighter.state) ? 1 : fighter.state === 'attack' && fighter.isHitActive() ? 0.7 : 0;
     const x = lerpX(fighter, alpha);
     const y = lerpY(fighter, alpha);
-    this.drawAfterimages(fighter, x, y, pose);
+    const useSprite = sprites.has(fighter.data.id);
+    const snap = useSprite ? sprites.snapshot(fighter, animAlpha) : null;
+    this.drawAfterimages(fighter, x, y, pose, snap);
 
     let glow = null;
     if (fighter.hasArmor()) glow = '#ffd23f';
     else if (fighter.isCountering()) glow = '#5fd4ff';
     else if (fighter.isFurious()) glow = '#ff4a2a';
+    else if (fighter.power > 0) glow = '#ff9a2a';
     else if (fighter.state === 'enter') glow = '#ffffff';
+    if (useSprite) {
+      sprites.drawSnapshot(this.ctx, fighter.data, snap, x, y, fighter.facing, {
+        palette: fighter.palette,
+        flash: fighter.flashTimer > 4,
+        alpha: opacity,
+        glow
+      });
+      return;
+    }
     const tips = drawCharacter(this.ctx, x, y, fighter.facing, pose, fighter.data.look, {
       palette: fighter.palette,
       flash: fighter.flashTimer > 4,
@@ -271,24 +284,26 @@ export class Renderer {
   }
 
   // Ghost copies behind dashes, specials and supers.
-  drawAfterimages(fighter, x, y, pose) {
+  drawAfterimages(fighter, x, y, pose, snap = null) {
     let trail = this.trails.get(fighter);
     if (!trail) {
       trail = [];
       this.trails.set(fighter, trail);
     }
     const kind = fighter.activeMove?.kind;
-    const fast = fighter.state === 'dash' || fighter.state === 'backdash' || kind === 'special' || kind === 'super' || kind === 'duo';
+    const fast = fighter.state === 'dash' || fighter.state === 'run' || fighter.state === 'roll' || fighter.state === 'backdash' || kind === 'special' || kind === 'super' || kind === 'duo';
     const last = trail[trail.length - 1];
     if (!last || last.frame !== fighter.frame || last.look !== fighter.data.look) {
-      trail.push({ x, y, pose, facing: fighter.facing, frame: fighter.frame, look: fighter.data.look, on: fast });
+      trail.push({ x, y, pose, snap, data: fighter.data, facing: fighter.facing, frame: fighter.frame, look: fighter.data.look, on: fast });
       if (trail.length > 7) trail.shift();
     }
     if (!fast) return;
     for (const i of [1, 4]) {
       const ghost = trail[i];
       if (!ghost?.on || ghost.look !== fighter.data.look) continue;
-      drawCharacter(this.ctx, ghost.x, ghost.y, ghost.facing, ghost.pose, ghost.look, { tint: fighter.data.color, alpha: i === 1 ? 0.14 : 0.28 });
+      const opts = { tint: fighter.data.color, alpha: i === 1 ? 0.14 : 0.28 };
+      if (ghost.snap && sprites.has(ghost.snap.id)) sprites.drawSnapshot(this.ctx, ghost.data, ghost.snap, ghost.x, ghost.y, ghost.facing, opts);
+      else drawCharacter(this.ctx, ghost.x, ghost.y, ghost.facing, ghost.pose, ghost.look, opts);
     }
   }
 

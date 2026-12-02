@@ -1,12 +1,12 @@
 import { GROUND_Y, STAGE_LEFT, STAGE_RIGHT, MAX_METER, DUO_COST } from '../utils/constants.js';
-import { lerpPose, cyclePose, easeOut, easeIn, easeInOut, clamp01 } from './poses.js';
+import { lerpPose, cyclePose, easeOut, easeIn, easeInOut, easeOutBack, clamp01 } from './poses.js';
 import { recordDirection, completedMotions, MOTION_COMMANDS } from '../controls/motions.js';
 
 // All times here are in frames (one fixed simulation step each).
 const BUFFER_FRAMES = 9; // a button pressed slightly early still comes out
 const KARA_FRAMES = 4; // two-button commands may be this far out of sync
 const DOUBLE_TAP_FRAMES = 15;
-const MAX_LIGHT_CHAIN = 3;
+const MAX_LIGHT_CHAIN = 4;
 const MAX_JUGGLE = 4;
 const KNOCKDOWN_FRAMES = 32;
 const GETUP_FRAMES = 14;
@@ -14,6 +14,14 @@ const LAND_FRAMES = 5;
 const ENTER_FRAMES = 14;
 const BLEND_FRAMES = 5;
 const GUARD_DISTANCE = 190;
+const ROLL_FRAMES = 22;
+const ROLL_SAFE = 15; // untouchable for this many frames
+const ROLL_SPEED = 430;
+const PARRY_FRAMES = 7; // forward tap just before the hit
+const PARRY_LOCK = 28; // a missed parry leaves you open for this long
+const POWER_COST = 50; // part of the bar needed for fury mode
+const RUN_FACTOR = 0.72;
+const DASH_CANCEL_COST = 15; // cancelling a whiffed move into a dash (free if it connected)
 
 const FREE_STATES = new Set(['idle', 'walk_forward', 'walk_back', 'crouch', 'block', 'crouchblock']);
 const BUFFERED = ['lp', 'hp', 'lk', 'hk', 'special', 'assist', 'tag', 'up'];
@@ -61,6 +69,11 @@ export class Character {
     this.wantsToCelebrate = false;
     this.holdingBack = false;
     this.holdingDown = false;
+    this.parryFrames = 0;
+    this.parryLock = 0;
+    this.power = 0; // frames of fury mode left
+    this.rollDir = 0;
+    this.hopChecked = false;
     this.buffer = {};
     this.prevHeld = { left: false, right: false };
     this.lastTap = { dir: 0, frame: -999 };
@@ -135,6 +148,7 @@ export class Character {
     if (this.state === 'grabbed' || this.state === 'throwing') return false;
     if (this.state === 'airhit' && this.juggle >= MAX_JUGGLE) return false;
     if (this.state === 'backdash' && this.stateTime < 8) return false;
+    if (this.state === 'roll' && this.stateTime < ROLL_SAFE) return false;
     if (this.state === 'enter' && this.stateTime < ENTER_FRAMES - 4) return false;
     if (this.state === 'attack' && this.inWindow(this.activeMove.invuln)) return false;
     return true;
@@ -159,7 +173,7 @@ export class Character {
   }
 
   damageMultiplier() {
-    return this.isFurious() ? this.data.passive.furyDamage : 1;
+    return (this.isFurious() ? this.data.passive.furyDamage : 1) * (this.power > 0 ? 1.25 : 1);
   }
 
   gainMeter(amount) {
@@ -204,6 +218,10 @@ export class Character {
           this.lastTap = { dir, frame: this.frame };
         }
       }
+      if (dir === this.facing && input[key] && !this.prevHeld[key] && this.parryLock <= 0 && this.grounded) {
+        this.parryFrames = PARRY_FRAMES;
+        this.parryLock = PARRY_LOCK;
+      }
       this.prevHeld[key] = Boolean(input[key]);
     }
     // forward, down, forward is a motion input, not a double tap
@@ -247,11 +265,29 @@ export class Character {
     const early = this.state === 'attack' && this.stateTime <= KARA_FRAMES ? this.startedBy : null;
     const has = (name) => Boolean(this.buffer[name]) || early === name;
     const pair = (a, b) => has(a) && has(b) && (this.buffer[a] || this.buffer[b]);
+    // all three light buttons plus special: fury mode (costs half the bar)
+    if (has('special') && has('lp') && has('lk') && this.canUse('power')) return { key: 'power', buttons: ['special', 'lp', 'lk'] };
     if (this.canUse('super')) {
       const heavyButton = ['hp', 'hk'].find((h) => pair('special', h));
       if (heavyButton) return { key: 'super', buttons: ['special', heavyButton] };
     }
+    // special + a heavy button below a full bar: the EX version of the special
+    // the direction asks for (stronger, with armor or an extra hit)
+    if (this.grounded) {
+      const exButton = ['hp', 'hk'].find((h) => pair('special', h));
+      if (exButton) {
+        const press = this.buffer.special || this.buffer[exButton];
+        const base = press.down ? 'SpDown' : this.isForward(press) ? 'SpForward' : this.isBack(press) ? 'SpBack' : 'SpNeutral';
+        const key = 'ex' + base;
+        if (this.data.moves[key] && this.canUse(key)) return { key, buttons: ['special', exButton] };
+      }
+    }
     if (pair('lp', 'lk') && this.grounded) return { key: 'throw', buttons: ['lp', 'lk'] };
+    // both heavy buttons: roll toward (→), away (←) or a dodge in place
+    if (pair('hp', 'hk') && this.grounded) {
+      const press = this.buffer.hp || this.buffer.hk;
+      return { key: 'roll', buttons: ['hp', 'hk'], dir: this.isForward(press) ? 1 : this.isBack(press) ? -1 : 0 };
+    }
 
     // motion + button
     if (this.grounded) {
@@ -285,14 +321,18 @@ export class Character {
   }
 
   canUse(key) {
+    if (key === 'roll') return this.grounded;
+    if (key === 'power') return this.grounded && this.power <= 0 && this.meter >= POWER_COST;
     const move = this.data.moves[key];
     if (!move || Boolean(move.air) === this.grounded) return false;
     if (move.kind === 'super' && this.meter < MAX_METER) return false;
+    if (move.cost && this.meter < move.cost) return false;
     if (move.projectile && this.projectileOut) return false;
     return true;
   }
 
   canCancelInto(key) {
+    if (key === 'roll' || key === 'power') return this.stateTime <= KARA_FRAMES;
     const from = this.activeMove.kind;
     const to = this.data.moves[key].kind;
     // pressing the second button of a pair a few frames late still counts
@@ -316,6 +356,14 @@ export class Character {
       // one motion, one special
       this.directions = [];
       delete this.buffer.dash;
+    }
+    if (command.key === 'roll') {
+      this.startRoll(command.dir);
+      return true;
+    }
+    if (command.key === 'power') {
+      this.activatePower();
+      return true;
     }
     this.startAttack(command.key);
     this.startedBy = command.buttons[0];
@@ -348,6 +396,22 @@ export class Character {
     return false;
   }
 
+  startRoll(dir) {
+    this.rollDir = dir;
+    this.setState('roll', { restart: true });
+    this.vx = this.facing * dir * ROLL_SPEED;
+    this.events.push({ type: 'sfx', sound: 'dash' });
+    if (dir) this.events.push({ type: 'dust' });
+  }
+
+  activatePower() {
+    this.power = Math.round(240 + this.meter * 4.2);
+    this.meter = 0;
+    this.setState('idle', { restart: true });
+    this.vx = 0;
+    this.events.push({ type: 'power' });
+  }
+
   startAttack(key) {
     const move = this.data.moves[key];
     const chain = this.state === 'attack' && move.kind === 'light' ? this.lightChain : 0;
@@ -360,6 +424,10 @@ export class Character {
     this.attackId = nextAttackId++;
     if (!move.air) this.vx = 0;
     if (move.air) this.airAttackUsed = true;
+    if (move.cost) {
+      this.meter -= move.cost;
+      this.events.push({ type: 'ex' });
+    }
     if (move.kind === 'super') {
       this.meter = 0;
       this.events.push({ type: 'super', name: move.name });
@@ -381,6 +449,9 @@ export class Character {
     this.stateTime += 1;
     if (this.flashTimer > 0) this.flashTimer -= 1;
     if (this.comboTimer > 0) this.comboTimer -= 1;
+    if (this.parryFrames > 0) this.parryFrames -= 1;
+    if (this.parryLock > 0) this.parryLock -= 1;
+    if (this.power > 0) this.power -= 1;
     this.holdingBack = Boolean(this.facing > 0 ? input.left && !input.right : input.right && !input.left);
     this.holdingDown = Boolean(input.down);
     this.bufferInput(input);
@@ -431,6 +502,26 @@ export class Character {
         if (this.tryTeamCommand()) return;
         this.updateAttack(input);
         return;
+      case 'roll':
+        this.vx *= 0.96;
+        if (this.stateTime >= ROLL_FRAMES) recover();
+        return;
+      case 'run': {
+        if (this.tryTeamCommand() || this.tryCommand()) return;
+        if (this.buffer.up) {
+          delete this.buffer.up;
+          this.jump(input);
+          return;
+        }
+        const held = this.facing > 0 ? input.right : input.left;
+        if (!held || input.down) {
+          this.vx = 0;
+          recover();
+          return;
+        }
+        this.vx = this.facing * this.data.stats.dashSpeed * RUN_FACTOR * (this.power > 0 ? 1.12 : 1);
+        return;
+      }
       case 'dash':
       case 'backdash': {
         const s = this.data.stats;
@@ -438,7 +529,12 @@ export class Character {
         this.vx *= 0.93;
         // a forward dash can be cut into an attack once it has started moving
         if (this.state === 'dash' && this.stateTime > 4 && this.tryCommand()) return;
-        if (this.stateTime >= length) recover();
+        if (this.stateTime >= length) {
+          // keep holding forward after the dash and it turns into a run
+          const held = this.facing > 0 ? input.right : input.left;
+          if (this.state === 'dash' && held && !input.down) this.setState('run');
+          else recover();
+        }
         return;
       }
       case 'land':
@@ -506,14 +602,18 @@ export class Character {
       return;
     }
     const forward = dir === this.facing;
-    this.vx = dir * (forward ? s.walkForward : s.walkBack);
+    this.vx = dir * (forward ? s.walkForward : s.walkBack) * (this.power > 0 ? 1.12 : 1);
     this.setState(forward ? 'walk_forward' : 'walk_back');
   }
 
   jump(input) {
     const s = this.data.stats;
+    const running = this.state === 'run' || this.state === 'dash';
     this.vy = s.jumpVelocity;
     this.vx = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * s.jumpDrift;
+    // a jump out of a run carries the run's speed
+    if (running && this.vx * this.facing > 0) this.vx = this.facing * s.dashSpeed * 0.85;
+    this.hopChecked = false;
     this.grounded = false;
     this.airAttackUsed = false;
     this.airJumpsLeft = s.airJumps;
@@ -523,6 +623,11 @@ export class Character {
 
   handleAirInput(input) {
     const s = this.data.stats;
+    // tap up for a short hop: released within 4 frames cuts the jump
+    if (!this.hopChecked && this.stateTime >= 4) {
+      this.hopChecked = true;
+      if (!input.up && this.vy < 0) this.vy *= 0.62;
+    }
     if (this.buffer.up && this.airJumpsLeft > 0 && this.stateTime > 8) {
       delete this.buffer.up;
       this.airJumpsLeft -= 1;
@@ -545,6 +650,27 @@ export class Character {
     const total = activeEnd + move.recovery;
 
     if ((t >= move.startup || t <= KARA_FRAMES) && this.tryCommand({ cancel: true })) return;
+
+    if (!move.air && this.grounded && t >= move.startup) {
+      // jump-cancel a connected normal (lets you chain into air combos)
+      if (this.moveConnected && this.buffer.up && move.kind !== 'super' && move.kind !== 'duo' && !move.grab) {
+        delete this.buffer.up;
+        this.jump(input);
+        return;
+      }
+      // dash-cancel the end of a move: free when it hit, costs a little bar when it missed
+      if (this.buffer.dash && !input.down && t >= activeEnd - 1 && (this.moveConnected || this.meter >= DASH_CANCEL_COST)) {
+        const d = this.buffer.dash;
+        const s = this.data.stats;
+        if (!this.moveConnected) this.meter -= DASH_CANCEL_COST;
+        const forward = d.dir === this.facing;
+        this.vx = d.dir * s.dashSpeed * (forward ? 1 : 0.85);
+        delete this.buffer.dash;
+        this.setState(forward ? 'dash' : 'backdash', { restart: true });
+        this.events.push({ type: 'sfx', sound: 'dash' });
+        return;
+      }
+    }
 
     if (!move.air) {
       if (move.rise && t === move.startup) {
@@ -622,9 +748,30 @@ export class Character {
    * opts: knockdown, scale (damage), last (final hit of a multi-hit move).
    */
   receiveHit(move, dir, attacker, { knockdown = move.knockdown, scale = 1, last = true } = {}) {
+    // parry: a forward tap right before contact turns the attack aside and
+    // leaves the attacker open
+    if (this.parryFrames > 0 && this.grounded && FREE_STATES.has(this.state)) {
+      this.parryFrames = 0;
+      this.parryLock = 0;
+      this.gainMeter(10);
+      if (!move.projectile && attacker.activeMove === move) {
+        attacker.setState('blockstun', { restart: true });
+        attacker.stunFrames = 34;
+        attacker.crouchedBlockstun = false;
+        attacker.vx = -dir * 160;
+      }
+      this.events.push({ type: 'sfx', sound: 'armor' });
+      return { damage: 0, blocked: true, armored: false, parried: true };
+    }
+    // hitting someone who is still recovering from a whiffed attack
+    const punish = this.state === 'attack' && !this.moveConnected && !this.activeMove.grab && this.stateTime >= this.activeMove.startup + this.activeMove.active;
     const crouched = this.state === 'blockstun' ? this.crouchedBlockstun : this.holdingDown;
     const blocked = this.canGuard() && !(move.level === 'low' && !crouched) && !(move.level === 'overhead' && crouched);
     const power = attacker.damageMultiplier() * scale;
+
+    const top = move.hitbox ? move.hitbox.y : 110;
+    this.hitZone = move.level === 'low' ? 'low' : top >= 128 ? 'high' : 'mid';
+    this.hitPower = move.kind === 'light' ? 1 : move.kind === 'heavy' ? 1.6 : 2;
 
     if (blocked) {
       // only specials and supers hurt through a guard, and never knock out
@@ -643,7 +790,7 @@ export class Character {
     const inCombo = this.state === 'hitstun' || this.state === 'airhit';
     this.hitsTaken = inCombo ? this.hitsTaken + 1 : 1;
     const scaling = Math.max(0.45, 1 - (this.hitsTaken - 1) * 0.1);
-    const damage = move.damage * scaling * power;
+    const damage = move.damage * scaling * power * (punish ? 1.25 : 1);
     this.health = Math.max(0, this.health - damage);
     this.flashTimer = 7;
     this.gainMeter(damage * 0.9);
@@ -657,7 +804,7 @@ export class Character {
 
     if (this.health > 0 && this.hasArmor() && move.kind !== 'super') {
       this.armorUsed = true;
-      return { damage, blocked: false, armored: true };
+      return { damage, blocked: false, armored: true, punish };
     }
 
     const weight = this.data.stats.weight;
@@ -675,7 +822,7 @@ export class Character {
       this.heavyStun = move.kind !== 'light';
       this.vx = (dir * push) / weight;
     }
-    return { damage, blocked: false, armored: false };
+    return { damage, blocked: false, armored: false, punish };
   }
 
   knockUp(vx, vy) {
@@ -735,6 +882,13 @@ export class Character {
         const pose = cyclePose(frames, t * (fwd ? 0.145 : 0.125) * speed);
         return { ...pose, offsetY: pose.offsetY - 1.5 * Math.abs(Math.sin(t * 0.145 * speed * Math.PI)) };
       }
+      case 'run':
+        return cyclePose([P.dash, { ...P.dash, legFront: P.dash.legBack, legBack: P.dash.legFront }], t * 0.2);
+      case 'roll': {
+        const k = clamp01(t / ROLL_FRAMES);
+        if (!this.rollDir) return { ...P.crouch, squash: 0.92, offsetY: P.crouch.offsetY, offsetX: -6 * Math.sin(k * Math.PI) };
+        return { ...P.crouch, spin: this.rollDir * 360 * easeInOut(k), offsetY: -20 * Math.sin(k * Math.PI), squash: 0.9 };
+      }
       case 'dash':
         return P.dash;
       case 'backdash':
@@ -757,18 +911,24 @@ export class Character {
         const base = this.crouchedBlockstun ? P.crouchBlock : P.block;
         return { ...base, offsetX: base.offsetX - 8 * (1 - clamp01(t / this.stunFrames)) };
       }
-      case 'hitstun': {
-        const hurt = this.heavyStun ? P.hitHeavy : P.hit;
-        // a quick shake on impact that dies out, then ease back to guard
-        const shake = Math.sin(t * 2.4) * 3 * Math.max(0, 1 - t / 8);
-        const pose = lerpPose(hurt, P.guard, easeIn(clamp01(t / this.stunFrames)));
-        return { ...pose, offsetX: pose.offsetX + shake };
+      case 'hitstun':
+        return this.hitPose(t);
+      case 'airhit': {
+        const flail = Math.sin(t * 0.45) * 16;
+        return {
+          ...P.airhit,
+          spin: P.airhit.spin - Math.min(45, t * 3),
+          armFront: { ...P.airhit.armFront, shoulder: P.airhit.armFront.shoulder + flail },
+          armBack: { ...P.airhit.armBack, shoulder: P.airhit.armBack.shoulder - flail * 0.8 },
+          legFront: { ...P.airhit.legFront, hip: P.airhit.legFront.hip + flail * 0.5 }
+        };
       }
-      case 'airhit':
-        return { ...P.airhit, spin: P.airhit.spin - Math.min(45, t * 3) };
       case 'knockdown':
-      case 'lose':
-        return P.down;
+      case 'lose': {
+        // lands, then bounces a little before lying still
+        const bounce = 9 * Math.abs(Math.sin(t * 0.42)) * Math.exp(-t / 5);
+        return { ...P.down, offsetY: P.down.offsetY - bounce };
+      }
       case 'getup':
         return t < GETUP_FRAMES / 2
           ? lerpPose(P.down, P.getup, easeOut(clamp01(t / (GETUP_FRAMES / 2))))
@@ -788,6 +948,28 @@ export class Character {
       default:
         return P.guard;
     }
+  }
+
+  // Hit reaction: snaps away from the blow (the zone decides where: head, body
+  // or legs), overshoots, wobbles like a spring, then recovers into guard.
+  hitPose(t) {
+    const P = this.data.poses;
+    const zone = this.hitZone || 'mid';
+    const base = zone === 'high' ? P.hitHigh : zone === 'low' ? P.hitLow : P.hit;
+    const hurt = this.heavyStun ? lerpPose(base, P.hitHeavy, 0.5) : base;
+    const total = this.stunFrames || 20;
+    let pose = lerpPose(P.guard, hurt, easeOutBack(clamp01(t / 4), 2.4));
+    const decay = Math.exp(-t / 8);
+    const power = this.hitPower || 1;
+    pose = {
+      ...pose,
+      bodyLean: pose.bodyLean - 4 * power * decay * Math.cos(t * 0.6),
+      headTilt: pose.headTilt - 6 * power * decay * Math.cos(t * 0.6 - 0.9),
+      offsetX: pose.offsetX + Math.sin(t * 2.4) * 2.5 * Math.max(0, 1 - t / 7),
+      squash: 1 - 0.07 * Math.exp(-t / 3.5)
+    };
+    const rec = clamp01((t - total * 0.5) / (total * 0.5));
+    return rec > 0 ? lerpPose(pose, P.guard, easeInOut(rec)) : pose;
   }
 
   // each intro pose eases in and is held for a moment
@@ -838,7 +1020,7 @@ export class Character {
   getRenderPose(alpha = 0) {
     const a = Math.min(1, Math.max(0, alpha));
     let pose = this.targetPose(a);
-    const len = this.state === 'attack' || this.state === 'hitstun' ? 3 : BLEND_FRAMES;
+    const len = this.state === 'attack' || this.state === 'hitstun' || this.state === 'airhit' ? 3 : this.state === 'knockdown' ? 9 : BLEND_FRAMES;
     if (this.blendFrom && this.stateTime + a < len) {
       pose = lerpPose(this.blendFrom, pose, easeOut((this.stateTime + a + 1) / (len + 1)));
     }
